@@ -202,7 +202,7 @@ const tally = (a, f) => { const m = {}; a.forEach(x => { const k = f(x); m[k] = 
 const statusKind = s => /batal|cancel/i.test(s) ? 'bad' : /belum\s*dibayar|unpaid|menunggu\s*pembayaran/i.test(s) ? 'unpaid' : /tunda|proses|pending/i.test(s) ? 'wait' : 'ok';
 
 function bounds(st) {
-  const d = st.clicks.map(c => dayOf(c[1])).concat(Object.values(st.orders).map(o => dayOf(o.tO))).sort();
+  const d = st.clicks.map(c => dayOf(c[1])).concat(Object.values(st.orders).map(o => dayOf(o.tC != null ? o.tC : o.tO))).sort();
   return d.length ? { min: d[0], max: d[d.length - 1] } : null;
 }
 
@@ -214,7 +214,8 @@ function compute(st, sessions, rng) {
   const clickDays = new Set(clicks.map(c => dayOf(c[1])));
   const all = Object.values(st.orders);
   const kind = o => statusKind(o.st), live = o => kind(o) !== 'bad' && kind(o) !== 'unpaid';
-  const byDate = all.filter(o => inR(dayOf(o.tO)));
+  const cd = o => dayOf(o.tC != null ? o.tC : o.tO); // pesanan dimasukkan ke TANGGAL KLIK-nya, bukan tanggal pesan
+  const byDate = all.filter(o => inR(cd(o)));
   const active = byDate.filter(live);
   const inCohort = o => o.tC != null && clickDays.has(dayOf(o.tC));
   const cohort = all.filter(o => live(o) && inCohort(o));
@@ -222,7 +223,7 @@ function compute(st, sessions, rng) {
     clicks: clicks.length, cancelled: byDate.filter(o => kind(o) === 'bad').length, unpaid: byDate.filter(o => kind(o) === 'unpaid').length, active: active.length,
     comm: sumBy(active, o => o.net), commOk: sumBy(active.filter(o => kind(o) === 'ok'), o => o.net),
     aov: active.length ? sumBy(active, o => sumBy(o.items, i => i[4])) / active.length : 0,
-    cohort: cohort.length, cohortComm: sumBy(cohort, o => o.net), excluded: active.filter(o => !inCohort(o)).length,
+    cohort: cohort.length, cohortComm: sumBy(cohort, o => o.net), excluded: active.filter(o => !inCohort(o)).length, noClickDays: [...new Set(active.filter(o => !inCohort(o)).map(cd))].sort().reverse(),
     covered: [...clickDays].sort(), isUnk
   };
   R.conv = R.clicks ? R.cohort / R.clicks : null;
@@ -230,17 +231,19 @@ function compute(st, sessions, rng) {
 
   const keys = new Set([...SESS, 'cooler', '3dmark']); // kartu ini selalu tampil, walau datanya 0
   clicks.forEach(c => keys.add(key(st.tags[c[2]])));
-  cohort.forEach(o => keys.add(key(o.tag)));
-  const sess = sessions.filter(s => clickDays.has(dayOf(Math.floor(s.start / 1000)))); // hanya tanggal yang ada data kliknya
+  active.forEach(o => keys.add(key(o.tag)));
+  const sessR = sessions.filter(s => inR(dayOf(Math.floor(s.start / 1000)))); // semua sesi pada rentang
+  const sess = sessR.filter(s => clickDays.has(dayOf(Math.floor(s.start / 1000)))); // hanya tanggal yang ada data kliknya (untuk klik per sharelink)
   const ord = ['manual', 'gpt', 'claude', 'koleksi', 'cooler', '3dmark'], rank = k => (ord.indexOf(k) < 0 ? 99 : ord.indexOf(k));
   R.methods = [...keys].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(k => {
-    const cl = clicks.filter(c => key(st.tags[c[2]]) === k).length, co = cohort.filter(o => key(o.tag) === k);
-    return { key: k, clicks: cl, orders: co.length, comm: sumBy(co, o => o.net), conv: cl ? co.length / cl : null, ci: wilson(co.length, cl), links: SESS.includes(k) ? sumBy(sess, s => s.links[k] || 0) : null };
+    const cl = clicks.filter(c => key(st.tags[c[2]]) === k).length, co = cohort.filter(o => key(o.tag) === k), mine = active.filter(o => key(o.tag) === k);
+    // orders/comm: semua pesanan yang tanggal kliknya ada di rentang. matched/commMatch/conv/ci: hanya yang tanggal kliknya punya laporan klik.
+    return { key: k, clicks: cl, orders: mine.length, comm: sumBy(mine, o => o.net), matched: co.length, commMatch: sumBy(co, o => o.net), conv: cl ? co.length / cl : null, ci: wilson(co.length, cl), links: SESS.includes(k) ? sumBy(sessR, s => s.links[k] || 0) : null, linksCov: SESS.includes(k) ? sumBy(sess, s => s.links[k] || 0) : null };
   });
 
   const unk = {};
   clicks.forEach(c => { const r = st.tags[c[2]]; if (isUnk(r)) (unk[r] = unk[r] || { raw: r, clicks: 0, orders: 0 }).clicks++; });
-  cohort.forEach(o => { if (isUnk(o.tag)) (unk[o.tag] = unk[o.tag] || { raw: o.tag, clicks: 0, orders: 0 }).orders++; });
+  active.forEach(o => { if (isUnk(o.tag)) (unk[o.tag] = unk[o.tag] || { raw: o.tag, clicks: 0, orders: 0 }).orders++; });
   R.unknown = Object.values(unk).map(u => Object.assign(u, { sug: suggest(u.raw) }));
 
   R.hClick = Array(24).fill(0); clicks.forEach(c => R.hClick[hourOf(c[1])]++);
@@ -289,7 +292,7 @@ function compute(st, sessions, rng) {
 function insights(R) {
   const out = [], man = R.methods.find(m => m.key === 'manual');
   const cv = R.covered, span = cv.length > 1 ? `${dmy(cv[0])} sampai ${dmy(cv[cv.length - 1])} (${cv.length} hari)` : (cv[0] ? dmy(cv[0]) : '-');
-  if (R.excluded) out.push(`${R.excluded} dari ${R.active} pesanan berasal dari klik di luar tanggal klik yang diimpor (data klik: ${span}). Pesanan itu tidak ikut hitungan konversi. Impor laporan klik untuk tanggal klik tersebut.`);
+  if (R.excluded) { const nd = R.noClickDays, shown = nd.slice(0, 6).map(dmy).join(', ') + (nd.length > 6 ? ` dan ${nd.length - 6} tanggal lain` : ''); out.push(`${R.excluded} dari ${R.active} pesanan punya tanggal klik yang belum ada laporan kliknya (${shown || 'tanggal klik tidak tercatat'}; data klik yang ada: ${span}). Pesanan itu tetap dihitung di tanggal kliknya, tapi belum ikut konversi. Impor laporan klik untuk tanggal tersebut.`); }
   if (cv.length > 1) {
     const miss = []; for (let d = shiftDay(cv[0], 1); d < cv[cv.length - 1]; d = shiftDay(d, 1)) if (!cv.includes(d)) miss.push(dmy(d));
     if (miss.length) out.push(`Tidak ada data klik pada ${miss.join(', ')} di tengah rentang. Kalau itu bukan hari tanpa klik, impor laporan klik tanggal tersebut.`);
@@ -376,12 +379,12 @@ function methodsCard(R) {
     <p class="an-sub">Tag di Shopee: ${esc(KEYTAG[m.key] || m.key)}${m.key === 'manual' ? ' (termasuk tag tidak dikenali)' : m.key === '3dmark' ? ' (termasuk salah ketik)' : ''}</p>
     <div class="an-mg"><div><small>Klik</small><b>${m.clicks}</b></div><div><small>Pesanan</small><b>${m.orders}</b></div>
     <div><small>Konversi</small><b>${m.conv == null ? '-' : pc(m.conv)}</b></div><div><small>Komisi</small><b>${rp(m.comm)}</b></div></div>
-    <p class="an-sub">${m.clicks ? `Rentang 95%: ${pc(m.ci[0])} sampai ${pc(m.ci[1])}. Komisi per klik ${rp(m.comm / m.clicks)}.` : 'Belum ada klik pada rentang ini.'}${m.links && m.clicks ? ` Klik per sharelink ${nf(m.clicks / m.links)}.` : ''}</p>
+    <p class="an-sub">${m.clicks ? `Rentang 95%: ${pc(m.ci[0])} sampai ${pc(m.ci[1])}. Komisi per klik ${rp(m.commMatch / m.clicks)}.` : 'Belum ada data klik metode ini pada rentang ini, jadi konversi belum bisa dihitung.'}${m.linksCov && m.clicks ? ` Klik per sharelink ${nf(m.clicks / m.linksCov)}.` : ''}${m.orders > m.matched ? ` ${m.orders - m.matched} dari ${m.orders} pesanan punya tanggal klik tanpa laporan klik, jadi belum ikut konversi.` : ''}</p>
     ${m.key === 'manual' ? R.unknown.map(u => `<div class="an-unk"><p class="an-sub">Termasuk tag tidak dikenali "${esc(u.raw)}": ${u.clicks} klik, ${u.orders} pesanan${u.sug ? '. Mirip ' + esc(label(u.sug)) : ''}.</p><label class="an-alias">Gabungkan ke <select data-an-alias="${esc(u.raw)}"><option value="">pilih metode</option>${aliasOpts(u.sug)}</select></label></div>`).join('') : ''}</div>`).join('');
   const al = Object.entries(load().alias);
   const merged = al.length ? `<p class="dim">Tag yang digabung:</p>${list(al.map(([r, k]) => [esc(r) + ' menjadi ' + esc(label(k)), `<button class="an-link" data-an="unalias" data-raw="${esc(r)}">Urungkan</button>`]))}` : '';
   return card('M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', 'Per metode (tag link)', rows + merged +
-    '<p class="dim">Konversi = pesanan dari klik pada rentang ini ÷ klik. Klik per sharelink itu kasar, karena klik juga datang dari postingan lama. Tag kosong dan tag tidak dikenali dihitung Manual. Sharelink dihitung hanya pada tanggal yang ada data kliknya.</p>');
+    '<p class="dim">Konversi = pesanan dari klik pada rentang ini ÷ klik. Klik per sharelink itu kasar, karena klik juga datang dari postingan lama. Tag kosong dan tag tidak dikenali dihitung Manual. Sharelink dicatat = semua sesi pada rentang; klik per sharelink hanya memakai tanggal yang ada data kliknya.</p>');
 }
 
 function orderRow(o, key, isUnk) {
@@ -418,6 +421,7 @@ function body(R, b) {
       <li>Waktu di laporan Shopee dianggap WIB.</li>
       <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
       <li>Riwayat diisi menurut tanggal klik, ke sesi yang jam-nya paling dekat dengan jam klik. Total per hari akurat, pembagian antar sesi hanya perkiraan. Pesanan bertag website tidak masuk Riwayat.</li>
+      <li>Semua pesanan dimasukkan ke tanggal kliknya, bukan tanggal pesannya. Klik tanggal 7 yang dipesan tanggal 10 dihitung di tanggal 7, di Ringkasan, status, daftar pesanan, dan per metode.</li>
       <li>Konversi memakai pesanan yang klik-nya jatuh pada tanggal klik yang sudah diimpor, supaya pembilang dan penyebutnya satu periode.</li>
       <li>Rentang 95% memakai interval Wilson. Kalau dua rentang tumpang tindih, selisihnya belum bisa dianggap nyata.</li>
       <li>Komisi dihitung dari Komisi Bersih Affiliate, pesanan dibatalkan tidak dihitung. Status selain Tertunda dan Dibatalkan ditampilkan apa adanya di tabel status.</li>
