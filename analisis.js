@@ -103,7 +103,17 @@ function ingestClicks(rows) {
   return { type: 'klik', rows: rows.length - 1, added, dup, bad };
 }
 
-function ingestOrders(rows) {
+/* Waktu ekspor dari nama file Shopee (..._YYYYMMDDHHMM.csv, jam WIB). null bila tidak ada atau tidak masuk akal. */
+function fileStamp(name) {
+  const m = /(?:^|\D)(\d{12})(?!\d)/.exec(String(name || ''));
+  if (!m) return null;
+  const y = +m[1].slice(0, 4), mo = +m[1].slice(4, 6), d = +m[1].slice(6, 8), h = +m[1].slice(8, 10), mi = +m[1].slice(10, 12);
+  if (y < 2020 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  return Math.floor(Date.UTC(y, mo - 1, d, h, mi) / 1000) - TZ;
+}
+const isFinal = st => { const k = statusKind(st); return k === 'ok' || k === 'bad'; }; // Selesai / Dibatalkan
+
+function ingestOrders(rows, name) {
   const h = rows[0].map(nk);
   const f = (...n) => { for (const x of n) { const i = h.indexOf(x); if (i >= 0) return i; } for (const x of n) { const i = h.findIndex(y => y.startsWith(x)); if (i >= 0) return i; } return -1; };
   const I = {
@@ -116,7 +126,9 @@ function ingestOrders(rows) {
   const g = new Map();
   for (const r of rows.slice(1)) { const id = cell(r, 'id'); if (!id) continue; if (!g.has(id)) g.set(id, []); g.get(id).push(r); }
   const st = load();
-  let added = 0, updated = 0, same = 0, bad = 0;
+  const exp = fileStamp(name);
+  let added = 0, updated = 0, same = 0, bad = 0, older = 0, kept = 0;
+  const chg = {};
   for (const [id, rs] of g) {
     const a = rs[0], tO = ts(cell(a, 'tO'));
     if (tO == null) { bad++; continue; }
@@ -129,10 +141,17 @@ function ingestOrders(rows) {
       items: rs.map(r => [cell(r, 'name').slice(0, 70), cell(r, 'l1'), '', num(cell(r, 'qty')), num(cell(r, 'val')), num(cell(r, 'cp')), cell(r, 'offer')])
     };
     const prev = st.orders[id];
-    if (!prev) added++; else if (JSON.stringify(prev) !== JSON.stringify(rec)) updated++; else same++;
+    if (!prev) { if (exp != null) rec.exp = exp; st.orders[id] = rec; added++; continue; }
+    // Pesanan yang sama hanya ditimpa oleh file yang waktu ekspornya sama atau lebih baru.
+    // Kalau salah satu waktu ekspor tidak diketahui, status final (Selesai/Dibatalkan) tidak boleh mundur jadi tertunda.
+    if (exp != null && prev.exp != null) { if (exp < prev.exp) { older++; continue; } }
+    else if (isFinal(prev.st) && !isFinal(rec.st)) { kept++; continue; }
+    if (exp != null) rec.exp = exp; else if (prev.exp != null) rec.exp = prev.exp;
+    const pa = Object.assign({}, prev), pb = Object.assign({}, rec); delete pa.exp; delete pb.exp;
+    if (JSON.stringify(pa) !== JSON.stringify(pb)) { updated++; if (prev.st !== rec.st) { const k = (prev.st || '-') + ' → ' + (rec.st || '-'); chg[k] = (chg[k] || 0) + 1; } } else same++;
     st.orders[id] = rec;
   }
-  return { type: 'komisi', rows: rows.length - 1, orders: g.size, added, updated, same, bad };
+  return { type: 'komisi', rows: rows.length - 1, orders: g.size, added, updated, same, bad, older, kept, chg, stamp: exp };
 }
 
 function importText(text, name) {
@@ -141,7 +160,7 @@ function importText(text, name) {
   const h = rows[0].map(nk);
   let r;
   if (h.includes('klikid') && h.includes('waktuklik')) r = ingestClicks(rows);
-  else if (h.includes('idpemesanan') && h.includes('statuspesanan')) r = ingestOrders(rows);
+  else if (h.includes('idpemesanan') && h.includes('statuspesanan')) r = ingestOrders(rows, name);
   else return { name, error: 'Format tidak dikenali. Pakai Laporan Klik atau Laporan Komisi dari Shopee Affiliate.' };
   r.name = name;
   return r;
@@ -337,7 +356,12 @@ function describe(x) {
   if (x.error) return x.error;
   if (x.type === 'riwayat') return `${x.placed} pesanan dimasukkan ke sesi menurut tanggal klik${x.changed ? ', ' + x.changed + ' isian berubah' : ''}${x.days ? ', total klik harian diisi untuk ' + x.days + ' hari' : ''}${x.noSession ? '; ' + x.noSession + ' pesanan tidak punya sesi di tanggal klik-nya' : ''}${x.other ? '; ' + x.other + ' pesanan bertag website atau tidak dikenal tidak dimasukkan' : ''}`;
   if (x.type === 'klik') return `laporan klik, ${x.added} klik baru, ${x.dup} sudah ada${x.bad ? ', ' + x.bad + ' baris dilewati' : ''}`;
-  return `laporan komisi, ${x.orders} pesanan: ${x.added} baru, ${x.updated} diperbarui, ${x.same} tidak berubah${x.bad ? ', ' + x.bad + ' dilewati' : ''}`;
+  const chg = Object.entries(x.chg || {}).map(([k, v]) => `${v} pesanan ${k}`).join(', ');
+  return `laporan komisi, ${x.orders} pesanan: ${x.added} baru, ${x.updated} diperbarui${chg ? ' (' + chg + ')' : ''}, ${x.same} tidak berubah`
+    + (x.older ? `, ${x.older} dilewati karena file ini lebih lama dari data tersimpan` : '')
+    + (x.kept ? `, ${x.kept} dilewati supaya status final tidak mundur jadi tertunda` : '')
+    + (x.bad ? ', ' + x.bad + ' baris dilewati' : '')
+    + (x.stamp == null ? '. Waktu ekspor tidak terbaca dari nama file, jadi hanya status final yang dijaga' : '');
 }
 
 let foldOpen = false;
@@ -346,7 +370,7 @@ function importCard(st) {
   const m = msgs.map(x => `<li class="${x.error ? 'bad' : 'ok'}">${esc(x.name)}: ${esc(describe(x))}</li>`).join('');
   const log = st.log.slice().reverse().map(e => `<li><time>${when(e.t)}</time><span>${esc(e.name)}: ${esc(e.text)}</span></li>`).join('');
   return card('M12 21V9M7 14l5-5 5 5M5 3h14', 'Impor laporan Shopee', `
-    <p class="dim">Pilih Laporan Klik dan Laporan Komisi (CSV). Di pemilih file, tekan lama satu file lalu pilih file kedua untuk memilih keduanya sekaligus. Impor ulang aman: klik yang sama dilewati, status pesanan diperbarui.</p>
+    <p class="dim">Pilih Laporan Klik dan Laporan Komisi (CSV). Di pemilih file, tekan lama satu file lalu pilih file kedua untuk memilih keduanya sekaligus. Impor ulang aman: klik yang sama dilewati. Pesanan yang sama hanya diperbarui oleh laporan komisi yang waktu ekspornya (dibaca dari nama file) sama atau lebih baru, jadi jangan ganti nama file dari Shopee.</p>
     <div class="ctrls"><button class="ghost" data-an="pick">Pilih file CSV</button>${no ? '<button class="ghost" data-an="resync">Terapkan ke Riwayat</button>' : ''}</div>
     <input type="file" id="an-file" multiple hidden>
     ${m ? `<ul class="an-msg">${m}</ul>` : ''}
