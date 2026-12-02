@@ -54,6 +54,7 @@ const dayOf = s => wd(s).toISOString().slice(0, 10);
 const hourOf = s => wd(s).getUTCHours();
 const when = s => { const d = wd(s); return pad(d.getUTCDate()) + '-' + pad(d.getUTCMonth() + 1) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
 const dmy = d => d.split('-').reverse().join('-');
+const spanTxt = (a, b) => !a ? '' : a === b ? dmy(a) : `${dmy(a)} sampai ${dmy(b)}`;
 const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
 /* ---------- CSV ---------- */
@@ -91,16 +92,17 @@ function ingestClicks(rows) {
   const h = rows[0].map(nk), c = n => h.indexOf(n);
   const iId = c('klikid'), iT = c('waktuklik'), iReg = c('wilayahklik'), iTag = c('taglink'), iRef = c('perujuk');
   const st = load(), seen = new Set(st.clicks.map(x => x[0]));
-  let added = 0, dup = 0, bad = 0;
+  let added = 0, dup = 0, bad = 0, lo = null, hi = null;
   for (const r of rows.slice(1)) {
     const id = String(r[iId] || '').trim().slice(0, 12), t = ts(r[iT]);
     if (!id || t == null) { bad++; continue; }
+    if (lo == null || t < lo) lo = t; if (hi == null || t > hi) hi = t;
     if (seen.has(id)) { dup++; continue; }
     seen.add(id);
     st.clicks.push([id, t, intern(st.tags, tagOf(r[iTag])), intern(st.refs, String(r[iRef] || '').trim() || '-'), intern(st.regs, String(r[iReg] || '').trim() || '-')]);
     added++;
   }
-  return { type: 'klik', rows: rows.length - 1, added, dup, bad };
+  return { type: 'klik', rows: rows.length - 1, added, dup, bad, from: lo == null ? null : dayOf(lo), to: hi == null ? null : dayOf(hi) };
 }
 
 /* Waktu ekspor dari nama file Shopee (..._YYYYMMDDHHMM.csv, jam WIB). null bila tidak ada atau tidak masuk akal. */
@@ -128,10 +130,12 @@ function ingestOrders(rows, name) {
   const st = load();
   const exp = fileStamp(name);
   let added = 0, updated = 0, same = 0, bad = 0, older = 0, kept = 0;
-  const chg = {};
+  const chg = {}, rg = { o: [null, null], c: [null, null] };
+  const widen = (r, t) => { if (t == null) return; if (r[0] == null || t < r[0]) r[0] = t; if (r[1] == null || t > r[1]) r[1] = t; };
   for (const [id, rs] of g) {
     const a = rs[0], tO = ts(cell(a, 'tO'));
     if (tO == null) { bad++; continue; }
+    widen(rg.o, tO); widen(rg.c, ts(cell(a, 'tC')));
     const co = sumBy(rs, r => num(cell(r, 'co'))), cp = sumBy(rs, r => num(cell(r, 'cp')));
     const gross = co > 0 ? co : cp;
     const rec = {
@@ -151,7 +155,7 @@ function ingestOrders(rows, name) {
     if (JSON.stringify(pa) !== JSON.stringify(pb)) { updated++; if (prev.st !== rec.st) { const k = (prev.st || '-') + ' → ' + (rec.st || '-'); chg[k] = (chg[k] || 0) + 1; } } else same++;
     st.orders[id] = rec;
   }
-  return { type: 'komisi', rows: rows.length - 1, orders: g.size, added, updated, same, bad, older, kept, chg, stamp: exp };
+  return { type: 'komisi', rows: rows.length - 1, orders: g.size, added, updated, same, bad, older, kept, chg, stamp: exp, oFrom: rg.o[0] == null ? null : dayOf(rg.o[0]), oTo: rg.o[1] == null ? null : dayOf(rg.o[1]), cFrom: rg.c[0] == null ? null : dayOf(rg.c[0]), cTo: rg.c[1] == null ? null : dayOf(rg.c[1]) };
 }
 
 function importText(text, name) {
@@ -243,6 +247,8 @@ function compute(st, sessions, rng) {
     comm: sumBy(active, o => o.net), commOk: sumBy(active.filter(o => kind(o) === 'ok'), o => o.net),
     aov: active.length ? sumBy(active, o => sumBy(o.items, i => i[4])) / active.length : 0,
     cohort: cohort.length, cohortComm: sumBy(cohort, o => o.net), excluded: active.filter(o => !inCohort(o)).length, noClickDays: [...new Set(active.filter(o => !inCohort(o)).map(cd))].sort().reverse(),
+    inRange: byDate.length, custom: !!(rng.from || rng.to),
+    stored: (() => { const od = all.map(cd).sort(), cdays = st.clicks.map(c => c[1]).sort((a, b) => a - b); return { orders: all.length, oFrom: od[0] || null, oTo: od[od.length - 1] || null, clicks: cdays.length, cFrom: cdays.length ? dayOf(cdays[0]) : null, cTo: cdays.length ? dayOf(cdays[cdays.length - 1]) : null }; })(),
     covered: [...clickDays].sort(), isUnk
   };
   R.conv = R.clicks ? R.cohort / R.clicks : null;
@@ -308,8 +314,15 @@ function compute(st, sessions, rng) {
   return R;
 }
 
+function outsideHints(R) {
+  const o = [];
+  if (R.custom && R.stored.orders && !R.inRange) o.push(`Ada ${R.stored.orders} pesanan tersimpan, tapi tanggal kliknya (${spanTxt(R.stored.oFrom, R.stored.oTo)}) di luar rentang ini. Tekan Semua untuk melihatnya.`);
+  if (R.custom && R.stored.clicks && !R.clicks) o.push(`Ada ${R.stored.clicks} klik tersimpan (${spanTxt(R.stored.cFrom, R.stored.cTo)}), tapi di luar rentang ini. Tekan Semua untuk melihatnya.`);
+  return o;
+}
+
 function insights(R) {
-  const out = [], man = R.methods.find(m => m.key === 'manual');
+  const out = outsideHints(R), man = R.methods.find(m => m.key === 'manual');
   const cv = R.covered, span = cv.length > 1 ? `${dmy(cv[0])} sampai ${dmy(cv[cv.length - 1])} (${cv.length} hari)` : (cv[0] ? dmy(cv[0]) : '-');
   if (R.excluded) { const nd = R.noClickDays, shown = nd.slice(0, 6).map(dmy).join(', ') + (nd.length > 6 ? ` dan ${nd.length - 6} tanggal lain` : ''); out.push(`${R.excluded} dari ${R.active} pesanan punya tanggal klik yang belum ada laporan kliknya (${shown || 'tanggal klik tidak tercatat'}; data klik yang ada: ${span}). Pesanan itu tetap dihitung di tanggal kliknya, tapi belum ikut konversi. Impor laporan klik untuk tanggal tersebut.`); }
   if (cv.length > 1) {
@@ -355,9 +368,9 @@ function trend(days, f, title) {
 function describe(x) {
   if (x.error) return x.error;
   if (x.type === 'riwayat') return `${x.placed} pesanan dimasukkan ke sesi menurut tanggal klik${x.changed ? ', ' + x.changed + ' isian berubah' : ''}${x.days ? ', total klik harian diisi untuk ' + x.days + ' hari' : ''}${x.noSession ? '; ' + x.noSession + ' pesanan tidak punya sesi di tanggal klik-nya' : ''}${x.other ? '; ' + x.other + ' pesanan bertag website atau tidak dikenal tidak dimasukkan' : ''}`;
-  if (x.type === 'klik') return `laporan klik, ${x.added} klik baru, ${x.dup} sudah ada${x.bad ? ', ' + x.bad + ' baris dilewati' : ''}`;
+  if (x.type === 'klik') return `laporan klik tanggal ${spanTxt(x.from, x.to) || '-'}, ${x.added} klik baru, ${x.dup} sudah ada${x.bad ? ', ' + x.bad + ' baris dilewati' : ''}`;
   const chg = Object.entries(x.chg || {}).map(([k, v]) => `${v} pesanan ${k}`).join(', ');
-  return `laporan komisi, ${x.orders} pesanan: ${x.added} baru, ${x.updated} diperbarui${chg ? ' (' + chg + ')' : ''}, ${x.same} tidak berubah`
+  return `laporan komisi, ${x.orders} pesanan dengan tanggal pesan ${spanTxt(x.oFrom, x.oTo) || '-'} (tanggal klik ${spanTxt(x.cFrom, x.cTo) || '-'}): ${x.added} baru, ${x.updated} diperbarui${chg ? ' (' + chg + ')' : ''}, ${x.same} tidak berubah`
     + (x.older ? `, ${x.older} dilewati karena file ini lebih lama dari data tersimpan` : '')
     + (x.kept ? `, ${x.kept} dilewati supaya status final tidak mundur jadi tertunda` : '')
     + (x.bad ? ', ' + x.bad + ' baris dilewati' : '')
@@ -367,6 +380,7 @@ function describe(x) {
 let foldOpen = false;
 function importCard(st) {
   const kb = Math.round(JSON.stringify(st).length / 1024), no = Object.keys(st.orders).length;
+  const sd = compute(st, [], { from: '', to: '' }).stored;
   const m = msgs.map(x => `<li class="${x.error ? 'bad' : 'ok'}">${esc(x.name)}: ${esc(describe(x))}</li>`).join('');
   const log = st.log.slice().reverse().map(e => `<li><time>${when(e.t)}</time><span>${esc(e.name)}: ${esc(e.text)}</span></li>`).join('');
   return card('M12 21V9M7 14l5-5 5 5M5 3h14', 'Impor laporan Shopee', `
@@ -377,6 +391,7 @@ function importCard(st) {
     <details class="an-fold"${foldOpen ? ' open' : ''}>
       <summary><span>Data tersimpan</span><b>${st.clicks.length} klik, ${no} pesanan</b>${ic('M6 9l6 6 6-6')}</summary>
       <div class="an-fold-body">
+        <p class="dim">Isi data: klik tanggal ${spanTxt(sd.cFrom, sd.cTo) || '-'}; pesanan menurut tanggal klik ${spanTxt(sd.oFrom, sd.oTo) || '-'}.</p>
         <p class="dim">Ukuran ${kb} KB di penyimpanan app. Data ini bisa diimpor ulang dari CSV Shopee, jadi tidak ikut Ekspor JSON.</p>
         <p class="dim">Riwayat impor</p>
         ${log ? `<ul class="an-log">${log}</ul>` : '<p class="dim">Belum ada impor.</p>'}
@@ -439,6 +454,7 @@ function body(R, b) {
       <p class="dim">Produk teratas</p>${list(R.prods.slice(0, 5).map(p => [esc(p.k.slice(0, 44)), `${p.n} pcs, ${rp(p.comm)}`]))}`) +
     card('M5 13l4 4L19 7', 'Status pesanan', list(R.status.map(s => [`<span class="st ${statusKind(s.k)}">${esc(s.k)}</span>`, `${s.n} pesanan, ${rp(s.comm)}`]))) +
     card('M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01', `Daftar pesanan (${R.orders.length})`,
+      (R.orders.length ? '' : outsideHints(R).filter(t => t.startsWith('Ada ' + R.stored.orders + ' pesanan')).map(t => `<p class="dim">${esc(t)}</p>`).join('')) +
       `<ul class="an-orders">${R.orders.slice(0, showAll ? 500 : 12).map(o => orderRow(o, R.key, R.isUnk)).join('')}</ul>` +
       (R.orders.length > 12 ? `<div class="ctrls"><button class="ghost" data-an="more">${showAll ? 'Ringkas' : 'Tampilkan semua'}</button></div>` : '')) +
     `<details class="an-how"><summary>Cara menghitung</summary><ul>
