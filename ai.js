@@ -181,8 +181,9 @@ function runTool(name, args) {
 function digest() {
   const b = A().bounds(store()); if (!b) return null;
   const from = dayW(Date.parse(b.max + 'T00:00:00Z') - 13 * 86400000);
-  const d = { semua_data: TOOLS.ringkasan_rentang({}), per_metode_semua_data: TOOLS.per_metode({}).metode, per_hari_14_hari_terakhir: TOOLS.per_hari({ from, to: b.max }).hari, klik_per_sharelink: TOOLS.klik_per_sharelink({}) };
-  delete d.klik_per_sharelink.hari; delete d.semua_data.tanggal_dengan_laporan_klik;
+  const from7 = dayW(Date.parse(b.max + 'T00:00:00Z') - 6 * 86400000);
+  const d = { semua_data: TOOLS.ringkasan_rentang({}), tujuh_hari_terakhir_data: TOOLS.ringkasan_rentang({ from: from7, to: b.max }), per_metode_semua_data: TOOLS.per_metode({}).metode, per_hari_14_hari_terakhir: TOOLS.per_hari({ from, to: b.max }).hari, klik_per_sharelink: TOOLS.klik_per_sharelink({}) };
+  delete d.klik_per_sharelink.hari; delete d.semua_data.tanggal_dengan_laporan_klik; delete d.tujuh_hari_terakhir_data.dasar;
   return JSON.stringify(d);
 }
 function systemText(needTitle) {
@@ -195,10 +196,10 @@ Data tersedia: ${b ? b.min + ' sampai ' + b.max : 'belum ada'}. Tanggal dengan l
 ${dg ? 'RINGKASAN DATA (dihitung aplikasi, sudah siap pakai): ' + dg : ''}
 
 Aturan:
-1. Semua angka WAJIB berasal dari RINGKASAN DATA di atas atau dari hasil fungsi. Jangan menghitung ulang, menebak, atau mengarang angka. Nama hari ambil dari field hari. Kalau ringkasan sudah cukup, jawab langsung tanpa memanggil fungsi. Kalau perlu rentang, tanggal, atau rincian yang tidak ada di ringkasan, panggil fungsi, dan panggil semua fungsi yang dibutuhkan sekaligus dalam satu giliran. Kalau tidak ada fungsi yang bisa menjawab, katakan tidak bisa.
+1. Semua angka WAJIB berasal dari RINGKASAN DATA di atas atau dari hasil fungsi. Jangan menghitung ulang, menjumlahkan sendiri, menebak, atau mengarang angka; "7 hari terakhir" sudah ada di tujuh_hari_terakhir_data (sebut rentang tanggalnya). Nama hari ambil dari field hari. Kalau ringkasan sudah cukup, jawab langsung tanpa memanggil fungsi. Kalau perlu rentang, tanggal, atau rincian yang tidak ada di ringkasan, panggil fungsi, dan panggil semua fungsi yang dibutuhkan sekaligus dalam satu giliran. Kalau tidak ada fungsi yang bisa menjawab, katakan tidak bisa.
 2. Pesanan dihitung menurut TANGGAL KLIK, bukan tanggal pesan. Sebut dasar tanggal ini pada jawaban yang menyangkut pesanan atau komisi.
 3. Kalau data menunjukkan pesanan tidak dihitung, atau laporan klik tanggal itu belum diimpor, sebutkan secara eksplisit.
-4. Beri tanda keyakinan pada kesimpulan: [Keyakinan tinggi], [Keyakinan sedang], atau [Keyakinan rendah], dengan alasan singkat. Sampel kecil (di bawah 30 klik per metode, atau di bawah 14 hari data) berarti rendah. Perkiraan jumlah sharelink selalu berupa rentang.
+4. Beri tanda keyakinan pada kesimpulan: [Keyakinan tinggi], [Keyakinan sedang], atau [Keyakinan rendah], dengan alasan singkat. Sampel kecil (di bawah 30 klik per metode, atau data di bawah 14 hari) berarti rendah, dan kesimpulan tentang tren atau perbandingan metode dari data sependek itu tidak boleh diberi keyakinan tinggi. Sebut angka konkret (konversi, komisi per metode) alih-alih kata "stabil" atau "signifikan". Perkiraan jumlah sharelink selalu berupa rentang.
 5. Kalau data kosong atau ada catatan tanpa data, katakan "Tidak ada data" untuk itu. Jangan mengisi dengan dugaan.
 6. Tanggal tanpa bulan (misalnya "tgl 27"): pakai bulan terbaru yang punya data pada hari itu menurut daftar tanggal di atas, dan sebutkan asumsi itu. "Kemarin", "minggu ini" dll dihitung dari tanggal hari ini. Kirim tanggal ke fungsi sebagai YYYY-MM-DD.
 7. Jawab dalam Bahasa Indonesia, ringkas (sekitar 8 kalimat atau kurang), format uang Rp dengan pemisah ribuan. Jangan memberi saran yang tidak diminta.
@@ -266,7 +267,7 @@ async function ask(q, chat) {
     if (!calls.length) {
       let text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
       if (needTitle) {
-        const m = /^\s*\[\[\s*judul\s*:\s*([^\]\n]{1,80}?)\s*\]\]\s*/i.exec(text);
+        const m = /^\s*\[\[\s*(?:judul\s*:\s*)?([^\]\n]{1,80}?)\s*\]\]\s*/i.exec(text);
         if (m) { const t = m[1].replace(/^["'“”‘’*#\s]+|["'“”‘’*.\s]+$/g, ''); if (t) { chat.title = t.slice(0, 48); chat.titled = true; } text = text.slice(m[0].length).trim(); }
       }
       if (!text) throw new AIError('Gemini mengembalikan jawaban kosong' + (cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '.');
