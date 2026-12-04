@@ -238,16 +238,18 @@ function compute(st, sessions, rng) {
   const all = Object.values(st.orders);
   const kind = o => statusKind(o.st), live = o => kind(o) !== 'bad' && kind(o) !== 'unpaid';
   const cd = o => dayOf(o.tC != null ? o.tC : o.tO); // pesanan dimasukkan ke TANGGAL KLIK-nya, bukan tanggal pesan
-  const byDate = all.filter(o => inR(cd(o)));
+  const inScope = all.filter(o => inR(cd(o))); // pesanan yang tanggal kliknya ada di rentang
+  const inCohort = o => o.tC != null && clickDays.has(dayOf(o.tC)); // tanggal kliknya ada di laporan klik yang diimpor
+  const byDate = inScope.filter(inCohort); // hanya ini yang dihitung di Analisis
+  const skipped = inScope.filter(o => live(o) && !inCohort(o)); // tidak dihitung, tapi disebutkan
   const active = byDate.filter(live);
-  const inCohort = o => o.tC != null && clickDays.has(dayOf(o.tC));
-  const cohort = all.filter(o => live(o) && inCohort(o));
+  const cohort = active;
   const R = {
     clicks: clicks.length, cancelled: byDate.filter(o => kind(o) === 'bad').length, unpaid: byDate.filter(o => kind(o) === 'unpaid').length, active: active.length,
     comm: sumBy(active, o => o.net), commOk: sumBy(active.filter(o => kind(o) === 'ok'), o => o.net),
     aov: active.length ? sumBy(active, o => sumBy(o.items, i => i[4])) / active.length : 0,
-    cohort: cohort.length, cohortComm: sumBy(cohort, o => o.net), excluded: active.filter(o => !inCohort(o)).length, noClickDays: [...new Set(active.filter(o => !inCohort(o)).map(cd))].sort().reverse(),
-    inRange: byDate.length, custom: !!(rng.from || rng.to),
+    cohort: cohort.length, cohortComm: sumBy(cohort, o => o.net), excluded: skipped.length, excludedComm: sumBy(skipped, o => o.net), noClickDays: [...new Set(skipped.map(cd))].sort().reverse(),
+    inRange: inScope.length, custom: !!(rng.from || rng.to),
     stored: (() => { const od = all.map(cd).sort(), cdays = st.clicks.map(c => c[1]).sort((a, b) => a - b); return { orders: all.length, oFrom: od[0] || null, oTo: od[od.length - 1] || null, clicks: cdays.length, cFrom: cdays.length ? dayOf(cdays[0]) : null, cTo: cdays.length ? dayOf(cdays[cdays.length - 1]) : null }; })(),
     covered: [...clickDays].sort(), isUnk
   };
@@ -316,7 +318,7 @@ function compute(st, sessions, rng) {
 
 function outsideHints(R) {
   const o = [];
-  if (R.custom && R.stored.orders && !R.inRange) o.push(`Ada ${R.stored.orders} pesanan tersimpan, tapi tanggal kliknya (${spanTxt(R.stored.oFrom, R.stored.oTo)}) di luar rentang ini. Tekan Semua untuk melihatnya.`);
+  if (R.custom && R.stored.orders && !R.inRange) o.push(`Ada ${R.stored.orders} pesanan tersimpan, tapi tanggal kliknya (${spanTxt(R.stored.oFrom, R.stored.oTo)}) di luar rentang ini. Ubah rentang atau tekan Semua.`);
   if (R.custom && R.stored.clicks && !R.clicks) o.push(`Ada ${R.stored.clicks} klik tersimpan (${spanTxt(R.stored.cFrom, R.stored.cTo)}), tapi di luar rentang ini. Tekan Semua untuk melihatnya.`);
   return o;
 }
@@ -324,7 +326,7 @@ function outsideHints(R) {
 function insights(R) {
   const out = outsideHints(R), man = R.methods.find(m => m.key === 'manual');
   const cv = R.covered, span = cv.length > 1 ? `${dmy(cv[0])} sampai ${dmy(cv[cv.length - 1])} (${cv.length} hari)` : (cv[0] ? dmy(cv[0]) : '-');
-  if (R.excluded) { const nd = R.noClickDays, shown = nd.slice(0, 6).map(dmy).join(', ') + (nd.length > 6 ? ` dan ${nd.length - 6} tanggal lain` : ''); out.push(`${R.excluded} dari ${R.active} pesanan punya tanggal klik yang belum ada laporan kliknya (${shown || 'tanggal klik tidak tercatat'}; data klik yang ada: ${span}). Pesanan itu tetap dihitung di tanggal kliknya, tapi belum ikut konversi. Impor laporan klik untuk tanggal tersebut.`); }
+  if (R.excluded) { const nd = R.noClickDays, shown = nd.slice(0, 6).map(dmy).join(', ') + (nd.length > 6 ? ` dan ${nd.length - 6} tanggal lain` : ''); out.push(`${R.excluded} pesanan (komisi ${rp(R.excludedComm)}) tidak dihitung di Analisis karena tanggal kliknya (${shown || 'tidak tercatat'}) belum ada di laporan klik yang diimpor (data klik yang ada: ${span}). Impor laporan klik tanggal itu kalau ingin pesanan tersebut ikut dihitung.`); }
   if (cv.length > 1) {
     const miss = []; for (let d = shiftDay(cv[0], 1); d < cv[cv.length - 1]; d = shiftDay(d, 1)) if (!cv.includes(d)) miss.push(dmy(d));
     if (miss.length) out.push(`Tidak ada data klik pada ${miss.join(', ')} di tengah rentang. Kalau itu bukan hari tanpa klik, impor laporan klik tanggal tersebut.`);
@@ -462,7 +464,7 @@ function body(R, b) {
       <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
       <li>Riwayat diisi menurut tanggal klik, ke sesi yang jam-nya paling dekat dengan jam klik. Total per hari akurat, pembagian antar sesi hanya perkiraan. Pesanan bertag website tidak masuk Riwayat.</li>
       <li>Semua pesanan dimasukkan ke tanggal kliknya, bukan tanggal pesannya. Klik tanggal 7 yang dipesan tanggal 10 dihitung di tanggal 7, di Ringkasan, status, daftar pesanan, dan per metode.</li>
-      <li>Konversi memakai pesanan yang klik-nya jatuh pada tanggal klik yang sudah diimpor, supaya pembilang dan penyebutnya satu periode.</li>
+      <li>Yang dihitung hanya pesanan yang tanggal kliknya ada di laporan klik yang diimpor, supaya pembilang dan penyebut konversi satu periode. Pesanan lain tidak dihitung, tapi jumlah dan komisinya disebut di Ringkasan.</li>
       <li>Rentang 95% memakai interval Wilson. Kalau dua rentang tumpang tindih, selisihnya belum bisa dianggap nyata.</li>
       <li>Komisi dihitung dari Komisi Bersih Affiliate, pesanan dibatalkan tidak dihitung. Status selain Tertunda dan Dibatalkan ditampilkan apa adanya di tabel status.</li>
     </ul></details>`;
