@@ -15,6 +15,8 @@ class AIError extends Error {}
 /* ---------- helpers ---------- */
 const dayW = ms => new Date(ms + TZ * 1000).toISOString().slice(0, 10); // epoch ms -> YYYY-MM-DD (WIB)
 const hhmm = s => new Date((s + TZ) * 1000).toISOString().slice(11, 16); // epoch detik -> HH:MM (WIB)
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const hariOf = d => HARI[new Date(d + 'T00:00:00Z').getUTCDay()];
 const r0 = n => Math.round(n);
 const r2 = n => (n == null || !isFinite(n) ? null : Math.round(n * 100) / 100);
 const pct = n => (n == null ? null : Math.round(n * 10000) / 100);
@@ -81,7 +83,7 @@ const TOOLS = {
     const r = rangeOf(a); if (r.error) return r;
     const R = A().compute(store(), sessions(), r);
     const lk = {}; sessions().forEach(x => { const d = dayW(x.start); lk[d] = (lk[d] || 0) + linksOf(x); });
-    const rows = R.days.map(d => ({ tanggal: d.d, klik: d.noClick ? null : d.clicks, laporan_klik_ada: !d.noClick, pesanan: d.orders, komisi_rp: r0(d.comm), sharelink_dicatat: lk[d.d] || 0 }));
+    const rows = R.days.map(d => ({ tanggal: d.d, hari: hariOf(d.d), klik: d.noClick ? null : d.clicks, laporan_klik_ada: !d.noClick, pesanan: d.orders, komisi_rp: r0(d.comm), sharelink_dicatat: lk[d.d] || 0 }));
     return noData(R, { rentang: spanOf(r), dasar: 'pesanan menurut tanggal klik', jumlah_hari: rows.length, terpotong: rows.length > 31, hari: rows.slice(0, 31) });
   },
 
@@ -94,7 +96,7 @@ const TOOLS = {
     sessions().forEach(x => { if (dayW(x.start) === date) { nS++; SESSK.forEach(k => { links[MN[k]] += (x.links && x.links[k]) || 0; }); } });
     const hasClicks = s.clicks.some(c => dayW(c[1] * 1000) === date);
     const out = {
-      tanggal: date, laporan_klik_ada: hasClicks, klik: hasClicks ? R.clicks : null,
+      tanggal: date, hari: hariOf(date), laporan_klik_ada: hasClicks, klik: hasClicks ? R.clicks : null,
       pesanan_aktif_tanggal_klik_ini: day ? day.orders : 0, komisi_rp: day ? r0(day.comm) : 0,
       jumlah_sesi: nS, sharelink_dicatat: links,
       pesanan_dihitung_di_analisis: R.active, konversi_persen: pct(R.conv),
@@ -114,7 +116,7 @@ const TOOLS = {
       jam_klik: o.tC != null ? hhmm(o.tC) : null, jam_pesan: hhmm(o.tO),
       produk: (o.items[0] ? o.items[0][0] : '-').slice(0, 50) + (o.items.length > 1 ? ' +' + (o.items.length - 1) : '')
     }));
-    return { tanggal_klik: date, dasar: 'hanya pesanan yang tanggal kliknya punya laporan klik', jumlah: R.orders.length, pesanan: rows, terpotong: R.orders.length > 20, pesanan_tidak_dihitung: R.excluded, catatan: R.orders.length ? undefined : 'Tidak ada pesanan pada tanggal klik ini.' };
+    return { tanggal_klik: date, hari: hariOf(date), dasar: 'hanya pesanan yang tanggal kliknya punya laporan klik', jumlah: R.orders.length, pesanan: rows, terpotong: R.orders.length > 20, pesanan_tidak_dihitung: R.excluded, catatan: R.orders.length ? undefined : 'Tidak ada pesanan pada tanggal klik ini.' };
   },
 
   klik_per_sharelink(a) {
@@ -184,7 +186,7 @@ function systemText() {
 Data tersedia: ${b ? b.min + ' sampai ' + b.max : 'belum ada'}. Tanggal dengan laporan klik: ${cd.join(', ') || '-'}. Tanggal dengan sesi sharelink: ${sd.join(', ') || '-'}.
 
 Aturan:
-1. Semua angka WAJIB berasal dari hasil fungsi. Jangan menghitung ulang, menebak, atau mengarang angka. Kalau tidak ada fungsi yang bisa menjawab, katakan tidak bisa.
+1. Semua angka WAJIB berasal dari hasil fungsi. Jangan menghitung ulang, menebak, atau mengarang angka. Nama hari juga ambil dari field hari pada hasil fungsi. Kalau tidak ada fungsi yang bisa menjawab, katakan tidak bisa.
 2. Pesanan dihitung menurut TANGGAL KLIK, bukan tanggal pesan. Sebut dasar tanggal ini pada jawaban yang menyangkut pesanan atau komisi.
 3. Kalau hasil fungsi menunjukkan pesanan tidak dihitung, atau laporan klik tanggal itu belum diimpor, sebutkan secara eksplisit.
 4. Beri tanda keyakinan pada kesimpulan: [Keyakinan tinggi], [Keyakinan sedang], atau [Keyakinan rendah], dengan alasan singkat. Sampel kecil (di bawah 30 klik per metode, atau di bawah 14 hari data) berarti rendah. Perkiraan jumlah sharelink selalu berupa rentang.
@@ -225,8 +227,8 @@ async function gem(c, body) {
   try { return await res.json(); } catch (e) { throw new AIError('Balasan Gemini tidak bisa dibaca.'); }
 }
 
-let hist = []; // hanya teks, supaya pertanyaan lanjutan nyambung
-async function ask(q) {
+async function ask(q, chat) {
+  const hist = (chat && chat.hist) || []; // riwayat teks per obrolan, supaya pertanyaan lanjutan nyambung
   const c = cfg();
   if (!c.key) throw new AIError('API key belum diisi. Isi di Setelan.');
   if (!A()) throw new AIError('Modul Analisis belum siap.');
@@ -243,7 +245,7 @@ async function ask(q) {
     if (!calls.length) {
       const text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
       if (!text) throw new AIError('Gemini mengembalikan jawaban kosong' + (cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '.');
-      hist = hist.concat([{ role: 'user', parts: [{ text: q }] }, { role: 'model', parts: [{ text }] }]).slice(-HIST_MAX);
+      if (chat) chat.hist = hist.concat([{ role: 'user', parts: [{ text: q }] }, { role: 'model', parts: [{ text }] }]).slice(-HIST_MAX);
       return text;
     }
     contents.push({ role: 'model', parts }); // utuh, termasuk thoughtSignature (wajib untuk model Gemini 3 ke atas)
@@ -263,11 +265,56 @@ function cfg() {
 }
 function saveCfg(c) { try { localStorage.setItem(AK, JSON.stringify(c)); return true; } catch (e) { return false; } }
 
-window.AIChat = { ask, runTool, TOOLS, DECLS, systemText, _cfg: cfg, _saveCfg: saveCfg, _reset: () => { hist = []; } };
+/* ---------- obrolan tersimpan (di perangkat ini; tidak ikut Ekspor JSON) ---------- */
+const CK = 'sharelink-ai-chats-v1', MAX_CHATS = 40, MAX_MSGS = 80;
+let db = null;
+function loadDb() {
+  if (db) return db;
+  try { const r = JSON.parse(localStorage.getItem(CK)); db = r && r.v === 1 && Array.isArray(r.chats) ? r : null; } catch (e) { db = null; }
+  if (!db) db = { v: 1, active: null, chats: [] };
+  return db;
+}
+function persistDb() {
+  const d = loadDb();
+  const snap = () => JSON.stringify({ v: 1, active: d.active, chats: d.chats.map(c => Object.assign({}, c, { msgs: c.msgs.filter(m => m.r !== 'e').slice(-MAX_MSGS) })) });
+  for (let i = 0; i < 5; i++) {
+    try { localStorage.setItem(CK, snap()); return true; }
+    catch (e) { // penyimpanan penuh: buang obrolan paling lama yang tidak sedang dibuka
+      const old = d.chats.filter(c => c.id !== d.active).sort((a, b) => a.updated - b.updated)[0];
+      if (!old) return false;
+      d.chats = d.chats.filter(c => c !== old);
+    }
+  }
+  return false;
+}
+const cur = () => { const d = loadDb(); return d.chats.find(c => c.id === d.active) || null; };
+const fallbackTitle = q => { const t = String(q).split('\n')[0].trim(); return t.length > 38 ? t.slice(0, 37).trimEnd() + '…' : t || 'Obrolan baru'; };
+function createChat(q) {
+  const d = loadDb(), now = Date.now();
+  const ch = { id: 'c' + now.toString(36) + Math.random().toString(36).slice(2, 6), title: fallbackTitle(q), titled: false, created: now, updated: now, msgs: [], hist: [] };
+  d.chats.push(ch); d.active = ch.id;
+  while (d.chats.length > MAX_CHATS) { const old = d.chats.filter(c => c.id !== ch.id).sort((a, b) => a.updated - b.updated)[0]; d.chats = d.chats.filter(c => c !== old); }
+  return ch;
+}
+
+/* Judul otomatis: satu panggilan kecil ke Gemini setelah jawaban pertama. Gagal = tetap pakai potongan pertanyaan. */
+async function makeTitle(chat) {
+  const c = cfg(), q = chat.msgs.find(m => m.r === 'u'), a = chat.msgs.find(m => m.r === 'a');
+  if (!c.key || chat.titled || !q || !a) return;
+  chat.titled = true; // satu kali saja per obrolan
+  try {
+    const j = await gem(c, { contents: [{ role: 'user', parts: [{ text: 'Buat judul 2 sampai 5 kata (Bahasa Indonesia) untuk percakapan ini. Balas hanya judulnya, tanpa tanda kutip, tanpa titik.\n\nPertanyaan: ' + q.t.slice(0, 200) + '\nJawaban: ' + a.t.slice(0, 300) }] }] });
+    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const t = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim().split('\n')[0].replace(/^["'“”‘’*#\s]+|["'“”‘’*.\s]+$/g, '');
+    if (t && t.length <= 60) { chat.title = t.slice(0, 48); persistDb(); if (typeof document !== 'undefined') refreshMeta(); }
+  } catch (e) { /* tetap pakai judul awal */ }
+}
+
+window.AIChat = { ask, runTool, TOOLS, DECLS, systemText, makeTitle, createChat, _cfg: cfg, _saveCfg: saveCfg, _db: loadDb, _persist: persistDb, _cur: cur };
 if (typeof document === 'undefined') return;
 
-/* ---------- tampilan: kartu di tab Analisis ---------- */
-let msgs = [], busy = false;
+/* ---------- tampilan ---------- */
+let busy = false, busyId = null, overlay = null, lastFocus = null;
 const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 function fmt(t) {
   let out = '', list = false;
@@ -278,48 +325,120 @@ function fmt(t) {
   }
   return out + (list ? '</ul>' : '');
 }
+const ic = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const P = {
+  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
+  plus: 'M12 5v14M5 12h14', full: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',
+  close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+};
 const CHIPS = ['Ringkasan 7 hari terakhir', 'Komisi kemarin berapa?', 'Metode mana yang konversinya paling bagus?', 'Berapa sharelink untuk 100 klik?'];
-const SPARK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+const chipsHTML = cls => `<div class="ai-chips ${cls || ''}" data-ai-empty>${CHIPS.map(t => `<button type="button" data-ai="chip">${esc(t)}</button>`).join('')}</div>`;
+const NOTE = '<p class="dim ai-note">Angka dihitung aplikasi, bukan ditebak AI, dan AI hanya bisa membaca. Yang dikirim ke Google: pertanyaanmu dan hasil hitungan yang diminta AI (tanpa ID pesanan atau klik). Obrolan tersimpan di perangkat ini saja.</p>';
+const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
 
-function logHTML() {
-  return msgs.map(m => m.r === 'u' ? `<div class="ai-m u">${esc(m.t)}</div>` : m.r === 'e' ? `<div class="ai-m e" role="alert">${esc(m.t)}</div>` : `<div class="ai-m a">${fmt(m.t)}</div>`).join('')
-    + (busy ? '<div class="ai-m a wait" role="status">Menghitung…</div>' : '');
+function logHTML(ch) {
+  const m = ch ? ch.msgs : [];
+  return m.map(x => x.r === 'u' ? `<div class="ai-m u">${esc(x.t)}</div>` : x.r === 'e' ? `<div class="ai-m e" role="alert">${esc(x.t)}</div>` : `<div class="ai-m a">${fmt(x.t)}</div>`).join('')
+    + (busy && ch && busyId === ch.id ? '<div class="ai-m a wait" role="status">Menghitung…</div>' : '');
 }
+const agoTxt = ms => {
+  const d = dayW(ms), t = dayW(Date.now()), y = dayW(Date.now() - 86400000), hm = hhmm(Math.floor(ms / 1000));
+  return d === t ? 'Hari ini ' + hm : d === y ? 'Kemarin ' + hm : d.slice(8) + '-' + d.slice(5, 7) + ' ' + hm;
+};
+function listHTML() {
+  const d = loadDb(), cs = d.chats.slice().sort((a, b) => b.updated - a.updated);
+  if (!cs.length) return '<li class="aif-none">Belum ada obrolan.</li>';
+  return cs.map(c => `<li class="${c.id === d.active ? 'on' : ''}"><button type="button" class="aif-item" data-ai="pick" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><small>${esc(agoTxt(c.updated))}</small></button><button type="button" class="ai-ib sm" data-ai="del" data-id="${esc(c.id)}" aria-label="Hapus obrolan ${esc(c.title)}">${ic(P.trash)}</button></li>`).join('');
+}
+
+/* Pembaruan sebagian, supaya kolom ketik tidak kehilangan fokus dan layar tidak loncat saat judul datang. */
+function refreshLog() {
+  const ch = cur();
+  document.querySelectorAll('.ai-view').forEach(v => {
+    const log = v.querySelector('.ai-log'); if (log) { log.innerHTML = logHTML(ch); log.scrollTop = log.scrollHeight; }
+    v.querySelectorAll('[data-ai="send"]').forEach(b => { b.disabled = busy; });
+    v.querySelectorAll('[data-ai-empty]').forEach(e => { e.hidden = !!(ch && ch.msgs.length); });
+  });
+}
+function refreshMeta() {
+  const ch = cur();
+  document.querySelectorAll('[data-ai-title]').forEach(e => { e.textContent = ch ? ch.title : 'Obrolan baru'; if (e.classList.contains('ai-sub')) e.hidden = !ch; });
+  const l = document.getElementById('aif-list'); if (l) l.innerHTML = listHTML();
+}
+const refresh = () => { refreshLog(); refreshMeta(); };
+
 function renderCard() {
   const root = document.getElementById('ai-card'); if (!root) return;
-  const c = cfg(), hasKey = !!c.key;
-  const q = document.getElementById('ai-q'), keep = q ? q.value : '';
-  root.innerHTML = `<div class="dashboard-card an-card ai-card"><div class="card-header"><span class="card-icon">${SPARK}</span><span>Tanya AI</span></div>`
-    + (hasKey ? `<div class="ai-chips">${CHIPS.map(t => `<button type="button" data-ai="chip">${esc(t)}</button>`).join('')}</div>
-      <div class="ai-log" id="ai-log" aria-live="polite">${logHTML()}</div>
-      <div class="ai-row"><textarea id="ai-q" rows="2" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send"${busy ? ' disabled' : ''}>Tanya</button></div>
-      ${msgs.length ? '<button type="button" class="ghost small ai-clear" data-ai="clear">Bersihkan percakapan</button>' : ''}
-      <p class="dim ai-note">Angka dihitung aplikasi, bukan ditebak AI, dan AI hanya bisa membaca. Yang dikirim ke Google: pertanyaanmu dan hasil hitungan yang diminta AI (tanpa ID pesanan atau klik).</p>`
-      : `<p class="dim">Isi API key Gemini di Setelan untuk mulai bertanya. Key gratis dari Google AI Studio.</p><div class="ctrls"><button type="button" class="ghost" data-ai="goto">Buka Setelan</button></div>`)
+  const keep = (document.getElementById('ai-q') || {}).value || '', hasKey = !!cfg().key;
+  root.innerHTML = `<div class="dashboard-card an-card ai-card${hasKey ? ' ai-view' : ''}"><div class="card-header"><span class="card-icon">${ic(P.spark)}</span><span>Tanya AI</span>`
+    + (hasKey ? `<span class="ai-tools"><button type="button" class="ai-ib" data-ai="new" aria-label="Obrolan baru">${ic(P.plus)}</button><button type="button" class="ai-ib" data-ai="open" aria-label="Layar penuh">${ic(P.full)}</button></span>` : '') + '</div>'
+    + (hasKey ? `<p class="ai-sub" data-ai-title hidden></p>${chipsHTML()}<div class="ai-log" aria-live="polite"></div>${composer('ai-q')}${NOTE}`
+      : '<p class="dim">Isi API key Gemini di Setelan untuk mulai bertanya. Key gratis dari Google AI Studio.</p><div class="ctrls"><button type="button" class="ghost" data-ai="goto">Buka Setelan</button></div>')
     + '</div>';
-  const nq = document.getElementById('ai-q'); if (nq) nq.value = keep;
-  const lg = document.getElementById('ai-log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const q = document.getElementById('ai-q'); if (q) { q.value = keep; autosize(q); }
+  refresh();
 }
+
+/* ---------- layar penuh ---------- */
+function fullHTML() {
+  return `<header class="aif-top"><button type="button" class="ai-ib aif-menu" data-ai="drawer" aria-label="Daftar obrolan" aria-controls="aif-drawer" aria-expanded="false">${ic(P.menu)}</button>
+    <div class="aif-ttl"><b data-ai-title>Obrolan baru</b></div>
+    <button type="button" class="ai-ib" data-ai="new" aria-label="Obrolan baru">${ic(P.plus)}</button>
+    <button type="button" class="ai-ib" data-ai="close" aria-label="Tutup layar penuh">${ic(P.close)}</button></header>
+  <div class="aif-body">
+    <aside class="aif-drawer" id="aif-drawer" aria-label="Daftar obrolan"><button type="button" class="aif-newbtn" data-ai="new">${ic(P.plus)}Obrolan baru</button><ul class="aif-list" id="aif-list"></ul><button type="button" class="aif-wipeall" data-ai="wipeall">Hapus semua obrolan</button></aside>
+    <div class="aif-scrim" data-ai="drawer"></div>
+    <section class="aif-chat ai-view"><div class="ai-log" aria-live="polite"></div>
+      <div class="aif-empty" data-ai-empty><span class="card-icon">${ic(P.spark)}</span><h2>Tanya apa soal datamu?</h2>${chipsHTML('wrap').replace(' data-ai-empty', '')}</div>
+      ${composer('aif-q')}${NOTE}</section></div>`;
+}
+function openFull() {
+  if (overlay || !cfg().key) return;
+  lastFocus = document.activeElement;
+  overlay = document.createElement('div');
+  overlay.className = 'aif'; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Tanya AI'); overlay.tabIndex = -1;
+  overlay.innerHTML = fullHTML();
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  try { history.pushState({ aif: 1 }, ''); } catch (e) { /* abaikan */ }
+  refresh(); overlay.focus();
+}
+function closeFull(fromPop) {
+  if (!overlay) return;
+  overlay.remove(); overlay = null;
+  document.body.style.overflow = '';
+  if (!fromPop) { try { if (history.state && history.state.aif) history.back(); } catch (e) { /* abaikan */ } }
+  if (lastFocus && lastFocus.focus) lastFocus.focus();
+  refresh();
+}
+const setDrawer = open => { if (!overlay) return; overlay.classList.toggle('drawer-open', open); const b = overlay.querySelector('.aif-menu'); if (b) b.setAttribute('aria-expanded', String(open)); };
+
+function autosize(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+
 async function send(text) {
   const q = String(text || '').trim();
   if (!q || busy) return;
-  msgs.push({ r: 'u', t: q }); busy = true;
-  const qi = document.getElementById('ai-q'); if (qi) qi.value = '';
-  renderCard();
-  try { msgs.push({ r: 'a', t: await ask(q) }); }
-  catch (e) { msgs.push({ r: 'e', t: e instanceof AIError ? e.message : 'Terjadi galat: ' + (e && e.message ? e.message : 'tidak diketahui') }); }
-  busy = false; renderCard();
+  let ch = cur();
+  if (!ch) ch = createChat(q);
+  ch.msgs.push({ r: 'u', t: q }); ch.updated = Date.now(); persistDb();
+  busy = true; busyId = ch.id;
+  document.querySelectorAll('.ai-row textarea').forEach(t => { t.value = ''; autosize(t); });
+  refresh();
+  try {
+    ch.msgs.push({ r: 'a', t: await ask(q, ch) }); ch.updated = Date.now();
+    if (!ch.titled) makeTitle(ch);
+  } catch (e) { ch.msgs.push({ r: 'e', t: e instanceof AIError ? e.message : 'Terjadi galat: ' + (e && e.message ? e.message : 'tidak diketahui') }); }
+  busy = false; persistDb(); refresh();
 }
 
-/* ---------- tampilan: kotak di Setelan ---------- */
+/* ---------- kotak di Setelan ---------- */
 function renderSettings() {
   const box = document.getElementById('ai-box'); if (!box) return;
   const c = cfg(), k = document.getElementById('ai-key'), m = document.getElementById('ai-model');
   if (m && !m.value) m.value = c.model;
   if (k) k.placeholder = c.key ? 'Tersimpan (berakhir …' + c.key.slice(-4) + '). Isi untuk mengganti.' : 'Tempel API key Gemini';
 }
-let statusTimer = 0;
-function setStatus(t, bad) { const el = document.getElementById('ai-status'); if (!el) return; el.textContent = t; el.className = 'dim ai-status' + (bad ? ' bad' : ''); clearTimeout(statusTimer); }
+function setStatus(t, bad) { const el = document.getElementById('ai-status'); if (!el) return; el.textContent = t; el.className = 'dim ai-status' + (bad ? ' bad' : ''); }
 const fieldCfg = () => { const k = document.getElementById('ai-key'), m = document.getElementById('ai-model'), old = cfg(); return { key: (k && k.value.trim()) || old.key, model: (m && m.value.trim()) || DEF_MODEL }; };
 
 async function testConn() {
@@ -333,26 +452,41 @@ async function testConn() {
   if (b) b.disabled = false;
 }
 
+/* ---------- event ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-ai]'); if (!t) return;
-  const a = t.dataset.ai;
-  if (a === 'send') { const q = document.getElementById('ai-q'); send(q && q.value); }
+  const a = t.dataset.ai, d = loadDb();
+  if (a === 'send') { const v = t.closest('.ai-view'), q = v && v.querySelector('textarea'); send(q && q.value); }
   else if (a === 'chip') send(t.textContent);
-  else if (a === 'clear') { msgs = []; hist = []; renderCard(); }
+  else if (a === 'open') openFull();
+  else if (a === 'close') closeFull();
+  else if (a === 'drawer') setDrawer(!(overlay && overlay.classList.contains('drawer-open')));
+  else if (a === 'new') { if (busy) return; d.active = null; persistDb(); setDrawer(false); refresh(); const q = overlay && overlay.querySelector('textarea'); if (q && !matchMedia('(pointer:coarse)').matches) q.focus(); }
+  else if (a === 'pick') { if (busy) return; d.active = t.dataset.id; persistDb(); setDrawer(false); refresh(); }
+  else if (a === 'del') {
+    const c = d.chats.find(x => x.id === t.dataset.id); if (!c || busy) return;
+    if (confirm('Hapus obrolan "' + c.title + '"?')) { d.chats = d.chats.filter(x => x !== c); if (d.active === c.id) d.active = null; persistDb(); refresh(); }
+  }
+  else if (a === 'wipeall') { if (busy || !d.chats.length) return; if (confirm('Hapus semua obrolan (' + d.chats.length + ')?')) { d.chats = []; d.active = null; persistDb(); setDrawer(false); refresh(); } }
   else if (a === 'goto') { const tb = document.getElementById('tb-setelan'); if (tb) tb.click(); }
   else if (a === 'save') {
     const c = fieldCfg(), k = document.getElementById('ai-key');
     if (!c.key) { setStatus('Isi API key dulu.', true); return; }
-    if (saveCfg(c)) { if (k) k.value = ''; setStatus('Tersimpan. Key hanya ada di perangkat ini dan tidak ikut Ekspor JSON.'); renderSettings(); }
+    if (saveCfg(c)) { if (k) k.value = ''; setStatus('Tersimpan. Key hanya ada di perangkat ini dan tidak ikut Ekspor JSON.'); renderSettings(); renderCard(); }
     else setStatus('Gagal menyimpan, penyimpanan browser mungkin penuh atau diblokir.', true);
   }
   else if (a === 'test') testConn();
   else if (a === 'wipe') {
     if (!cfg().key) { setStatus('Tidak ada key tersimpan.'); return; }
-    if (confirm('Hapus API key Gemini dari perangkat ini?')) { saveCfg({ key: '', model: cfg().model }); const k = document.getElementById('ai-key'); if (k) k.value = ''; msgs = []; hist = []; setStatus('Key dihapus.'); renderSettings(); renderCard(); }
+    if (confirm('Hapus API key Gemini dari perangkat ini? Obrolan tersimpan tidak ikut terhapus.')) { closeFull(); saveCfg({ key: '', model: cfg().model }); const k = document.getElementById('ai-key'); if (k) k.value = ''; setStatus('Key dihapus.'); renderSettings(); renderCard(); }
   }
 });
-document.addEventListener('keydown', e => { if (e.target && e.target.id === 'ai-q' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(e.target.value); } });
+document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('.ai-row textarea')) autosize(e.target); });
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.matches && e.target.matches('.ai-row textarea') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(e.target.value); }
+  else if (e.key === 'Escape' && overlay) { if (overlay.classList.contains('drawer-open')) setDrawer(false); else closeFull(); }
+});
+addEventListener('popstate', () => { if (overlay) closeFull(true); });
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'analisis') renderCard(); if (b.dataset.tab === 'setelan') renderSettings(); }));
 
 renderCard(); renderSettings();
