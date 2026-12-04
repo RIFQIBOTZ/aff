@@ -4,7 +4,7 @@
 'use strict';
 const AK = 'sharelink-ai-v1';
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const DEF_MODEL = 'gemini-3.5-flash'; // bisa diganti di Setelan; cek nama model terbaru di Google AI Studio
+const DEF_MODEL = 'gemini-3.5-flash-lite'; // bisa diganti di Setelan; cek nama model terbaru di Google AI Studio
 const TZ = 7 * 3600;
 const MN = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
 const SESSK = ['manual', 'gpt', 'claude', 'koleksi'];
@@ -207,7 +207,7 @@ Aturan:
 }
 
 /* ---------- panggilan Gemini ---------- */
-const modelName = m => String(m || DEF_MODEL).trim().replace(/^models\//, '');
+const modelName = m => String(m || DEF_MODEL).trim().replace(/^models\//i, '').toLowerCase().replace(/\s+/g, '-'); // "Gemini 3.5 Flash Lite" -> gemini-3.5-flash-lite
 function quotaInfo(j) {
   const det = (j && j.error && j.error.details) || [], ids = []; let delay = null;
   det.forEach(x => { if (x && x.retryDelay) delay = x.retryDelay; ((x && x.violations) || []).forEach(v => ids.push(String(v.quotaId || v.quotaMetric || ''))); });
