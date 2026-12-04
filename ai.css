@@ -1,0 +1,33 @@
+/* Kartu Tanya AI (tab Analisis) dan kotak Asisten AI (Setelan). Memakai variabel dari style.css. */
+.ai-card{margin-bottom:14px}
+.ai-chips{display:flex;gap:8px;overflow-x:auto;margin:12px -2px 0;padding:2px;scrollbar-width:none}
+.ai-chips::-webkit-scrollbar{display:none}
+.ai-chips button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:.8rem;font-weight:600;white-space:nowrap}
+.ai-chips button:active{transform:scale(.96)}
+
+.ai-log{display:grid;gap:10px;margin-top:12px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
+.ai-log:empty{display:none}
+.ai-m{padding:10px 12px;border-radius:14px;font-size:.86rem;line-height:1.55;overflow-wrap:anywhere}
+.ai-m.u{justify-self:end;max-width:88%;background:rgba(82,214,255,.1);border:1px solid rgba(82,214,255,.22)}
+.ai-m.a{background:rgba(255,255,255,.04);border:1px solid var(--line);border-left:4px solid var(--mint)}
+.ai-m.a p{margin:0 0 6px}.ai-m.a p:last-child{margin-bottom:0}
+.ai-m.a ul{margin:0 0 6px;padding-left:18px}
+.ai-m.a b{color:var(--lime)}
+.ai-m.e{background:rgba(255,77,106,.1);border:1px solid rgba(255,77,106,.28);color:#ff8a9c}
+.ai-m.wait{color:var(--muted);animation:ai-pulse 1.2s ease-in-out infinite}
+@keyframes ai-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ai-m.wait{animation:none}}
+
+.ai-row{display:flex;gap:10px;align-items:flex-end;margin-top:12px}
+.ai-row textarea{flex:1;min-height:46px;max-height:120px;padding:11px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .9rem var(--font);resize:vertical}
+.ai-row textarea:focus,.ai-f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,255,58,.18)}
+.ai-send{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--lime),var(--mint));color:var(--ink);font-weight:700;font-size:.88rem}
+.ai-send:disabled{opacity:.4}
+.ai-clear{margin-top:10px}
+.ai-note{margin-top:12px;font-size:.76rem}
+
+.ai-f{display:grid;gap:6px;margin-bottom:12px;color:var(--muted);font-size:.78rem}
+.ai-f input{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .88rem var(--mono)}
+.ai-status{min-height:1.4em;margin:0 0 12px;font-size:.82rem}
+.ai-status.bad{color:#ff8a9c}
+#ai-box .ctrls button{flex:1}
