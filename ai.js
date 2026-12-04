@@ -458,7 +458,11 @@ async function testConn() {
   try {
     const j = await gem(c, { contents: [{ role: 'user', parts: [{ text: 'Balas dengan satu kata: OK' }] }] });
     const ok = j.candidates && j.candidates[0] && j.candidates[0].content;
-    setStatus(ok ? 'Terhubung. Model ' + modelName(c.model) + ' menjawab.' : 'Terhubung, tapi model tidak memberi jawaban. Coba model lain.', !ok);
+    if (ok) {
+      const saved = saveCfg({ key: c.key, model: modelName(c.model) }), k = document.getElementById('ai-key'), m = document.getElementById('ai-model');
+      if (saved) { if (k) k.value = ''; if (m) m.value = modelName(c.model); renderSettings(); renderCard(); }
+      setStatus('Terhubung. Model ' + modelName(c.model) + ' menjawab' + (saved ? ' dan sudah disimpan.' : ', tapi gagal disimpan. Tekan Simpan.'), !saved);
+    } else setStatus('Terhubung, tapi model tidak memberi jawaban. Coba model lain.', true);
   } catch (e) { setStatus(e instanceof AIError ? e.message : 'Gagal menguji koneksi.', true); }
   if (b) b.disabled = false;
 }
@@ -483,7 +487,7 @@ document.addEventListener('click', e => {
   else if (a === 'save') {
     const c = fieldCfg(), k = document.getElementById('ai-key');
     if (!c.key) { setStatus('Isi API key dulu.', true); return; }
-    if (saveCfg(c)) { if (k) k.value = ''; setStatus('Tersimpan. Key hanya ada di perangkat ini dan tidak ikut Ekspor JSON.'); renderSettings(); renderCard(); }
+    if (saveCfg(Object.assign({}, c, { model: modelName(c.model) }))) { if (k) k.value = ''; const mf = document.getElementById('ai-model'); if (mf) mf.value = modelName(c.model); setStatus('Tersimpan. Key hanya ada di perangkat ini dan tidak ikut Ekspor JSON.'); renderSettings(); renderCard(); }
     else setStatus('Gagal menyimpan, penyimpanan browser mungkin penuh atau diblokir.', true);
   }
   else if (a === 'test') testConn();
