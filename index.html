@@ -10,7 +10,6 @@
 <link rel="preload" href="fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="analisis.css">
-<link rel="stylesheet" href="ai.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -94,7 +93,7 @@
   <section id="tab-setelan" role="tabpanel" aria-labelledby="tb-setelan" hidden>
     <header class="page-header">
       <h1><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg> <span class="grad">Setelan</span></h1>
-      <p>Gelembung, pembaruan, asisten AI, dan cadangan data</p>
+      <p>Gelembung, pembaruan, dan cadangan data</p>
     </header>
     <div class="backup" id="bubble-box" hidden>
       <h3>Gelembung melayang</h3>
@@ -113,18 +112,7 @@
       </div>
     </div>
 
-    <div class="backup" id="ai-box">
-      <h3>Asisten AI (Gemini)</h3>
-      <p class="dim">Dipakai oleh kartu Tanya AI di tab Analisis. Buat key gratis di Google AI Studio. Key disimpan di perangkat ini saja, tidak ikut Ekspor JSON, dan tidak masuk GitHub.</p>
-      <label class="ai-f">API key<input type="password" id="ai-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel API key Gemini"></label>
-      <label class="ai-f">Nama model<input type="text" id="ai-model" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gemini-3.5-flash"></label>
-      <p class="dim ai-status" id="ai-status" role="status"></p>
-      <div class="ctrls">
-        <button id="ai-save" class="ghost" data-ai="save">Simpan</button>
-        <button id="ai-test" class="ghost" data-ai="test">Tes koneksi</button>
-        <button id="ai-wipe" class="ghost" data-ai="wipe">Hapus key</button>
-      </div>
-    </div>
+    <div id="ai-settings"></div>
 
     <div class="backup">
       <h3>Cadangan data</h3>
@@ -142,7 +130,7 @@
       <h1><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg> <span class="grad">Analisis Performa</span></h1>
       <p>Impor laporan Shopee, lalu evaluasi hasilnya</p>
     </header>
-    <div id="ai-card"></div>
+    <div id="ai-ask"></div>
     <div id="analisis"></div>
   </section>
 

@@ -2,7 +2,7 @@
 // Network-first dengan batas waktu: ambil versi terbaru kalau jaringan cepat; kalau lambat atau mati, pakai cache supaya app tetap terbuka.
 const CACHE = "sharelink-v3";
 const NET_TIMEOUT = 4000; // ms; lewat ini, cache dipakai sambil jaringan tetap memperbarui cache di belakang
-const FILES = ["./", "index.html", "style.css", "script.js", "fx.js", "analisis.js", "analisis.css", "ai.js", "ai.css", "manifest.webmanifest",
+const FILES = ["./", "index.html", "style.css", "script.js", "fx.js", "analisis.js", "ai.js", "analisis.css", "manifest.webmanifest",
   "fonts/sora-latin-wght-normal.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
