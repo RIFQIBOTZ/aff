@@ -96,7 +96,6 @@ aff/
 ├── analisis.css            tampilan tab Analisis
 ├── script.js               logika: stopwatch, riwayat, ringkasan, log, ekspor/impor
 ├── analisis.js             impor CSV Shopee dan analisis
-├── ai.js                   Tanya AI (Gemini): pengaturan key, panggilan API, kartu tanya di tab Analisis
 ├── fx.js                   efek visual dan navigasi keyboard tab (ripple, +1, getar), opsional
 ├── fonts/                  Sora dan JetBrains Mono (woff2, lisensi OFL)
 ├── manifest.webmanifest    metadata PWA

@@ -104,34 +104,3 @@
 /* metode keempat (KOLEKSI): animasi masuk berurutan dan 4 kolom di layar lebar */
 #tab-sesi .methods>.method:nth-child(4){animation-delay:.46s}
 @media (min-width:900px){#tab-sesi .methods{grid-template-columns:repeat(4,1fr)}}
-
-/* ---------- Tanya AI (ai.js) dan pengaturan Gemini ---------- */
-.ai-lbl{display:block;margin:12px 0 6px;color:var(--muted);font-size:.78rem}
-.ai-in,#ai-q{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .92rem var(--font);color-scheme:dark}
-#ai-q{resize:vertical;min-height:76px;line-height:1.5}
-.ai-in:focus,#ai-q:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,255,58,.18)}
-.ai-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.ai-chips button{min-height:44px;padding:8px 12px;border-radius:14px;border:1px solid var(--line2);color:var(--muted);font-size:.8rem;line-height:1.4;text-align:left}
-.ai-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.ai-btn{flex:1;min-height:48px;padding:0 10px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-weight:600;font-size:.82rem}
-.ai-btn.go{background:linear-gradient(120deg,var(--lime),var(--mint));color:var(--ink);border-color:transparent}
-.ai-btn.del{flex:1 1 100%;border-color:rgba(255,77,106,.4);background:rgba(255,77,106,.08);color:#ff8a9c}
-.ai-btn:disabled{opacity:.45;cursor:not-allowed}
-.ai-btn:active:not(:disabled){transform:scale(.97)}
-.ai-status{margin:12px 0 0}
-.ai-status.bad{color:#ff8a9c}
-.ai-out{display:grid;gap:10px;margin-top:14px}
-.ai-out:empty{display:none}
-.ai-msg{padding:12px 14px;border-radius:14px;font-size:.9rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
-.ai-msg.q{background:rgba(82,214,255,.08);border:1px solid rgba(82,214,255,.22);color:var(--sky)}
-.ai-msg.a{background:rgba(255,255,255,.04);border:1px solid var(--line)}
-.ai-msg.err{background:rgba(255,77,106,.1);border:1px solid rgba(255,77,106,.35);color:#ff8a9c}
-.ai-msg.wait{color:var(--muted);border:1px dashed var(--line2)}
-.ai-foot{margin-top:12px}
-#ai-ask{margin-bottom:14px}
-
-.ai-sum{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}
-.ai-sum::-webkit-details-marker{display:none}
-.ai-chev{margin-left:auto;width:20px;height:20px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
-details[open]>.ai-sum .ai-chev{transform:rotate(180deg)}
-.ai-card details:not([open])>.ai-sum{margin-bottom:0}
