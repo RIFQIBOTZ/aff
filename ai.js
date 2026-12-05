@@ -347,7 +347,7 @@ const P = {
 const CHIPS = ['Ringkasan 7 hari terakhir', 'Komisi kemarin berapa?', 'Metode mana yang konversinya paling bagus?', 'Berapa sharelink untuk 100 klik?'];
 const chipsHTML = cls => `<div class="ai-chips ${cls || ''}" data-ai-empty>${CHIPS.map(t => `<button type="button" data-ai="chip">${esc(t)}</button>`).join('')}</div>`;
 const NOTE = '<p class="dim ai-note">Angka dihitung aplikasi, bukan ditebak AI, dan AI hanya bisa membaca. Yang dikirim ke Google: pertanyaanmu dan hasil hitungan yang diminta AI (tanpa ID pesanan atau klik). Obrolan tersimpan di perangkat ini saja.</p>';
-const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
+const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
 
 function logHTML(ch) {
   const m = ch ? ch.msgs : [];
@@ -428,16 +428,6 @@ function closeFull(fromPop) {
 const setDrawer = open => { if (!overlay) return; overlay.classList.toggle('drawer-open', open); const b = overlay.querySelector('.aif-menu'); if (b) b.setAttribute('aria-expanded', String(open)); };
 
 function autosize(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
-/* Mengosongkan kolom ketik dengan t.value = '' saat keyboard Android masih menyimpan teks yang sedang disusun membuat ketikan berikutnya
-   tidak tampil. Jadi kolom diganti elemen baru (sambungan keyboard ke elemen lama ikut putus). */
-function resetComposer() {
-  document.querySelectorAll('.ai-row textarea').forEach(t => {
-    const f = document.createElement('textarea');
-    f.id = t.id; f.rows = 1; f.placeholder = t.placeholder; f.setAttribute('aria-label', 'Pertanyaan');
-    t.replaceWith(f);
-  });
-}
-
 /* ---------- ganti nama obrolan (inline, tanpa prompt()) ---------- */
 let ren = null;
 function startRename(host) {
@@ -461,13 +451,13 @@ function startRename(host) {
 const titleHost = () => (overlay ? overlay.querySelector('[data-ai-title]') : document.querySelector('.ai-sub[data-ai-title]'));
 
 async function send(text) {
-  const q = String(text || '').trim().slice(0, 400);
+  const q = String(text || '').trim();
   if (!q || busy) return;
   let ch = cur();
   if (!ch) ch = createChat(q);
   ch.msgs.push({ r: 'u', t: q }); ch.updated = Date.now(); persistDb();
   busy = true; busyId = ch.id;
-  resetComposer();
+  document.querySelectorAll('.ai-row textarea').forEach(t => { t.value = ''; autosize(t); });
   refresh();
   try {
     ch.msgs.push({ r: 'a', t: await ask(q, ch) }); ch.updated = Date.now();
@@ -531,9 +521,7 @@ document.addEventListener('click', e => {
     if (confirm('Hapus API key Gemini dari perangkat ini? Obrolan tersimpan tidak ikut terhapus.')) { closeFull(); saveCfg({ key: '', model: cfg().model }); const k = document.getElementById('ai-key'); if (k) k.value = ''; setStatus('Key dihapus.'); renderSettings(); renderCard(); }
   }
 });
-const isQ = e => e.target && e.target.matches && e.target.matches('.ai-row textarea');
-document.addEventListener('input', e => { if (isQ(e) && !e.isComposing) autosize(e.target); });
-document.addEventListener('compositionend', e => { if (isQ(e)) autosize(e.target); });
+document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('.ai-row textarea')) autosize(e.target); });
 document.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('.ai-row textarea') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(e.target.value); }
   else if (e.key === 'Escape' && overlay) { if (overlay.classList.contains('drawer-open')) setDrawer(false); else closeFull(); }
