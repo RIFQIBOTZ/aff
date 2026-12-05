@@ -342,12 +342,12 @@ const ic = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const P = {
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   plus: 'M12 5v14M5 12h14', full: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',
-  close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+  close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', menu: 'M4 7h16M4 12h16M4 17h16', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
 };
 const CHIPS = ['Ringkasan 7 hari terakhir', 'Komisi kemarin berapa?', 'Metode mana yang konversinya paling bagus?', 'Berapa sharelink untuk 100 klik?'];
 const chipsHTML = cls => `<div class="ai-chips ${cls || ''}" data-ai-empty>${CHIPS.map(t => `<button type="button" data-ai="chip">${esc(t)}</button>`).join('')}</div>`;
 const NOTE = '<p class="dim ai-note">Angka dihitung aplikasi, bukan ditebak AI, dan AI hanya bisa membaca. Yang dikirim ke Google: pertanyaanmu dan hasil hitungan yang diminta AI (tanpa ID pesanan atau klik). Obrolan tersimpan di perangkat ini saja.</p>';
-const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
+const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
 
 function logHTML(ch) {
   const m = ch ? ch.msgs : [];
@@ -361,7 +361,7 @@ const agoTxt = ms => {
 function listHTML() {
   const d = loadDb(), cs = d.chats.slice().sort((a, b) => b.updated - a.updated);
   if (!cs.length) return '<li class="aif-none">Belum ada obrolan.</li>';
-  return cs.map(c => `<li class="${c.id === d.active ? 'on' : ''}"><button type="button" class="aif-item" data-ai="pick" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><small>${esc(agoTxt(c.updated))}</small></button><button type="button" class="ai-ib sm" data-ai="del" data-id="${esc(c.id)}" aria-label="Hapus obrolan ${esc(c.title)}">${ic(P.trash)}</button></li>`).join('');
+  return cs.map(c => `<li class="${c.id === d.active ? 'on' : ''}"><button type="button" class="aif-item" data-ai="pick" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><small>${esc(agoTxt(c.updated))}</small></button><button type="button" class="ai-ib sm" data-ai="rename-item" data-id="${esc(c.id)}" aria-label="Ganti nama ${esc(c.title)}">${ic(P.edit)}</button><button type="button" class="ai-ib sm" data-ai="del" data-id="${esc(c.id)}" aria-label="Hapus obrolan ${esc(c.title)}">${ic(P.trash)}</button></li>`).join('');
 }
 
 /* Pembaruan sebagian, supaya kolom ketik tidak kehilangan fokus dan layar tidak loncat saat judul datang. */
@@ -375,7 +375,7 @@ function refreshLog() {
 }
 function refreshMeta() {
   const ch = cur();
-  document.querySelectorAll('[data-ai-title]').forEach(e => { e.textContent = ch ? ch.title : 'Obrolan baru'; if (e.classList.contains('ai-sub')) e.hidden = !ch; });
+  if (!ren) document.querySelectorAll('[data-ai-title]').forEach(e => { e.textContent = ch ? ch.title : 'Obrolan baru'; if (e.classList.contains('ai-sub')) e.hidden = !ch; });
   const l = document.getElementById('aif-list'); if (l) l.innerHTML = listHTML();
 }
 const refresh = () => { refreshLog(); refreshMeta(); };
@@ -385,7 +385,7 @@ function renderCard() {
   const keep = (document.getElementById('ai-q') || {}).value || '', hasKey = !!cfg().key;
   root.innerHTML = `<div class="dashboard-card an-card ai-card${hasKey ? ' ai-view' : ''}"><div class="card-header"><span class="card-icon">${ic(P.spark)}</span><span>Tanya AI</span>`
     + (hasKey ? `<span class="ai-tools"><button type="button" class="ai-ib" data-ai="new" aria-label="Obrolan baru">${ic(P.plus)}</button><button type="button" class="ai-ib" data-ai="open" aria-label="Layar penuh">${ic(P.full)}</button></span>` : '') + '</div>'
-    + (hasKey ? `<p class="ai-sub" data-ai-title hidden></p>${chipsHTML()}<div class="ai-log" aria-live="polite"></div>${composer('ai-q')}${NOTE}`
+    + (hasKey ? `<p class="ai-sub" data-ai-title data-ai="rename" title="Ketuk untuk ganti nama" hidden></p>${chipsHTML()}<div class="ai-log" aria-live="polite"></div>${composer('ai-q')}${NOTE}`
       : '<p class="dim">Isi API key Gemini di Setelan untuk mulai bertanya. Key gratis dari Google AI Studio.</p><div class="ctrls"><button type="button" class="ghost" data-ai="goto">Buka Setelan</button></div>')
     + '</div>';
   const q = document.getElementById('ai-q'); if (q) { q.value = keep; autosize(q); }
@@ -395,7 +395,8 @@ function renderCard() {
 /* ---------- layar penuh ---------- */
 function fullHTML() {
   return `<header class="aif-top"><button type="button" class="ai-ib aif-menu" data-ai="drawer" aria-label="Daftar obrolan" aria-controls="aif-drawer" aria-expanded="false">${ic(P.menu)}</button>
-    <div class="aif-ttl"><b data-ai-title>Obrolan baru</b></div>
+    <div class="aif-ttl"><b data-ai-title data-ai="rename">Obrolan baru</b></div>
+    <button type="button" class="ai-ib" data-ai="rename" aria-label="Ganti nama obrolan">${ic(P.edit)}</button>
     <button type="button" class="ai-ib" data-ai="new" aria-label="Obrolan baru">${ic(P.plus)}</button>
     <button type="button" class="ai-ib" data-ai="close" aria-label="Tutup layar penuh">${ic(P.close)}</button></header>
   <div class="aif-body">
@@ -418,7 +419,7 @@ function openFull() {
 }
 function closeFull(fromPop) {
   if (!overlay) return;
-  overlay.remove(); overlay = null;
+  overlay.remove(); overlay = null; ren = null;
   document.body.style.overflow = '';
   if (!fromPop) { try { if (history.state && history.state.aif) history.back(); } catch (e) { /* abaikan */ } }
   if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -427,15 +428,46 @@ function closeFull(fromPop) {
 const setDrawer = open => { if (!overlay) return; overlay.classList.toggle('drawer-open', open); const b = overlay.querySelector('.aif-menu'); if (b) b.setAttribute('aria-expanded', String(open)); };
 
 function autosize(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+/* Mengosongkan kolom ketik dengan t.value = '' saat keyboard Android masih menyimpan teks yang sedang disusun membuat ketikan berikutnya
+   tidak tampil. Jadi kolom diganti elemen baru (sambungan keyboard ke elemen lama ikut putus). */
+function resetComposer() {
+  document.querySelectorAll('.ai-row textarea').forEach(t => {
+    const f = document.createElement('textarea');
+    f.id = t.id; f.rows = 1; f.placeholder = t.placeholder; f.setAttribute('aria-label', 'Pertanyaan');
+    t.replaceWith(f);
+  });
+}
+
+/* ---------- ganti nama obrolan (inline, tanpa prompt()) ---------- */
+let ren = null;
+function startRename(host) {
+  if (ren && !ren.inp.isConnected) ren = null; // sisa dari layar penuh yang tertutup saat mengetik
+  const ch = cur(); if (!ch || ren || !host) return;
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'aif-rename'; inp.maxLength = 48; inp.value = ch.title; inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
+  inp.setAttribute('aria-label', 'Nama obrolan');
+  host.textContent = ''; host.appendChild(inp);
+  ren = { id: ch.id, inp };
+  const done = save => {
+    if (!ren || ren.inp !== inp) return;
+    const id = ren.id, v = inp.value.trim().replace(/\s+/g, ' '); ren = null;
+    if (save && v) { const c = loadDb().chats.find(x => x.id === id); if (c) { c.title = v.slice(0, 48); c.titled = true; persistDb(); } }
+    refreshMeta();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.stopPropagation(); done(false); } });
+  inp.addEventListener('blur', () => done(true));
+  inp.focus(); inp.select();
+}
+const titleHost = () => (overlay ? overlay.querySelector('[data-ai-title]') : document.querySelector('.ai-sub[data-ai-title]'));
 
 async function send(text) {
-  const q = String(text || '').trim();
+  const q = String(text || '').trim().slice(0, 400);
   if (!q || busy) return;
   let ch = cur();
   if (!ch) ch = createChat(q);
   ch.msgs.push({ r: 'u', t: q }); ch.updated = Date.now(); persistDb();
   busy = true; busyId = ch.id;
-  document.querySelectorAll('.ai-row textarea').forEach(t => { t.value = ''; autosize(t); });
+  resetComposer();
   refresh();
   try {
     ch.msgs.push({ r: 'a', t: await ask(q, ch) }); ch.updated = Date.now();
@@ -474,6 +506,8 @@ document.addEventListener('click', e => {
   const a = t.dataset.ai, d = loadDb();
   if (a === 'send') { const v = t.closest('.ai-view'), q = v && v.querySelector('textarea'); send(q && q.value); }
   else if (a === 'chip') send(t.textContent);
+  else if (a === 'rename') startRename(t.matches('[data-ai-title]') ? t : titleHost());
+  else if (a === 'rename-item') { if (busy || !overlay) return; d.active = t.dataset.id; persistDb(); setDrawer(false); refresh(); startRename(titleHost()); }
   else if (a === 'open') openFull();
   else if (a === 'close') closeFull();
   else if (a === 'drawer') setDrawer(!(overlay && overlay.classList.contains('drawer-open')));
@@ -497,7 +531,9 @@ document.addEventListener('click', e => {
     if (confirm('Hapus API key Gemini dari perangkat ini? Obrolan tersimpan tidak ikut terhapus.')) { closeFull(); saveCfg({ key: '', model: cfg().model }); const k = document.getElementById('ai-key'); if (k) k.value = ''; setStatus('Key dihapus.'); renderSettings(); renderCard(); }
   }
 });
-document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('.ai-row textarea')) autosize(e.target); });
+const isQ = e => e.target && e.target.matches && e.target.matches('.ai-row textarea');
+document.addEventListener('input', e => { if (isQ(e) && !e.isComposing) autosize(e.target); });
+document.addEventListener('compositionend', e => { if (isQ(e)) autosize(e.target); });
 document.addEventListener('keydown', e => {
   if (e.target && e.target.matches && e.target.matches('.ai-row textarea') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(e.target.value); }
   else if (e.key === 'Escape' && overlay) { if (overlay.classList.contains('drawer-open')) setDrawer(false); else closeFull(); }

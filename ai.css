@@ -78,3 +78,8 @@
   .aif-scrim,.aif-menu{display:none}
 }
 @media (prefers-reduced-motion:reduce){.aif-drawer,.aif-scrim{transition:none}}
+
+/* ---------- ganti nama obrolan ---------- */
+.ai-sub[data-ai]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;min-height:24px}
+.aif-rename{width:100%;min-height:44px;padding:6px 12px;border-radius:12px;border:1px solid var(--lime);background:rgba(0,0,0,.35);color:var(--text);font:600 .95rem var(--font);box-shadow:0 0 0 3px rgba(184,255,58,.18);outline:none}
+.aif-ttl b[data-ai]{cursor:pointer}

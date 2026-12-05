@@ -361,7 +361,7 @@ $('#btn-import').addEventListener('click', () => $('#file-import').click());
 $('#file-import').addEventListener('change', e => { importJSON(e.target.files[0]); e.target.value = ''; });
 
 
-const WEB_BUILD = '2026-12-02c'; // naikkan tiap update web, supaya terlihat versi mana yang sedang dimuat
+/* versi web dibaca dari version.json; naikkan "build" di sana tiap update web, supaya terlihat versi mana yang sedang dimuat */
 
 /* ---------- jembatan untuk app Android (gelembung melayang) ---------- */
 const API = {
@@ -403,7 +403,7 @@ if (window.AndroidBridge) { // tombol gelembung hanya muncul di dalam app Androi
 
 if (window.AndroidBridge && 'refreshApp' in AndroidBridge) { // tombol pembaruan hanya di app Android versi baru
   $('#update-box').hidden = false;
-  $('#update-ver').textContent = 'Versi web: ' + WEB_BUILD;
+  fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { $('#update-ver').textContent = 'Versi web: ' + v.build; }).catch(() => { $('#update-ver').textContent = 'Versi web: tidak diketahui'; });
   $('#btn-update').addEventListener('click', async () => {
     $('#btn-update').disabled = true;
     $('#update-ver').textContent = 'Memuat versi terbaru...';

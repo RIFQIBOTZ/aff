@@ -94,19 +94,22 @@ aff/
 ├── index.html              halaman dan markup
 ├── style.css               tampilan
 ├── analisis.css            tampilan tab Analisis
+├── ai.css                  tampilan Tanya AI, termasuk layar penuh
 ├── script.js               logika: stopwatch, riwayat, ringkasan, log, ekspor/impor
 ├── analisis.js             impor CSV Shopee dan analisis
+├── ai.js                   Tanya AI (Gemini): pengaturan key, obrolan, panggilan API
 ├── fx.js                   efek visual dan navigasi keyboard tab (ripple, +1, getar), opsional
 ├── fonts/                  Sora dan JetBrains Mono (woff2, lisensi OFL)
 ├── manifest.webmanifest    metadata PWA
 ├── sw.js                   service worker (network-first)
+├── version.json            nomor versi web, tampil di Setelan app Android
 ├── icon-192.png
 ├── icon-512.png
 ├── icon-maskable-512.png
 └── apple-touch-icon.png
 ```
 
-Tanpa build step dan tanpa dependensi. `fx.js` bisa dihapus tanpa mengganggu fungsi aplikasi.
+Tanpa build step dan tanpa dependensi. Tiap update web, naikkan `build` di `version.json`. `fx.js` bisa dihapus tanpa mengganggu fungsi aplikasi.
 
 ## Konfigurasi
 
