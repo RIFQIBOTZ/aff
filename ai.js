@@ -358,7 +358,7 @@ function logHTML(ch) {
   const act = (cls, html) => `<div class="ai-act ${cls}">${html}</div>`;
   const redoBtn = (a, label) => `<button type="button" class="ai-mini" data-ai="${a}">${ic(P.retry)}${label}</button>`;
   const out = m.map((x, i) => {
-    if (x.r === 'u') return `<div class="ai-m u">${esc(x.t)}</div>` + (idle ? act('u', `<button type="button" class="ai-mini" data-ai="edit" data-i="${i}" aria-label="Edit pesan">${ic(P.edit)}Edit</button>`) : '');
+    if (x.r === 'u') return `<div class="ai-m u${idle && i === actIdx ? ' sel' : ''}" data-ai="bubble" data-i="${i}">${esc(x.t)}</div>` + (idle && i === actIdx ? act('u', `<button type="button" class="ai-mini" data-ai="edit" data-i="${i}" aria-label="Edit pesan">${ic(P.edit)}Edit</button>`) : '');
     if (x.r === 'e') return `<div class="ai-m e" role="alert">${esc(x.t)}</div>` + (idle && i === last ? act('', redoBtn('retry', 'Coba lagi')) : '');
     return `<div class="ai-m a">${fmt(x.t)}</div>` + (idle && i === last ? act('', redoBtn('regen', 'Ulangi jawaban')) : '');
   }).join('');
@@ -376,11 +376,12 @@ function listHTML() {
 }
 
 /* Pembaruan sebagian, supaya kolom ketik tidak kehilangan fokus dan layar tidak loncat saat judul datang. */
-function refreshLog() {
+function refreshLog(keep) {
   const ch = cur();
+  if (actIdx !== null && (busy || !ch || !ch.msgs[actIdx] || ch.msgs[actIdx].r !== 'u')) actIdx = null;
   if (edit && (!ch || edit.id !== ch.id || !ch.msgs[edit.i])) edit = null;
   document.querySelectorAll('.ai-view').forEach(v => {
-    const log = v.querySelector('.ai-log'); if (log) { log.innerHTML = logHTML(ch); log.scrollTop = log.scrollHeight; }
+    const log = v.querySelector('.ai-log'); if (log) { const st = log.scrollTop; log.innerHTML = logHTML(ch); log.scrollTop = keep ? st : log.scrollHeight; }
     v.querySelectorAll('[data-ai="send"]').forEach(b => lock(b, busy));
     v.querySelectorAll('.ai-editbar').forEach(bar => { bar.hidden = !edit; const sp = bar.querySelector('span'); if (edit && sp) sp.textContent = 'Mengedit: ' + ch.msgs[edit.i].t.slice(0, 40); });
     v.querySelectorAll('[data-ai-empty]').forEach(e => { e.hidden = !!(ch && ch.msgs.length); });
@@ -465,6 +466,7 @@ const titleHost = () => (overlay ? overlay.querySelector('[data-ai-title]') : do
 
 /* ---------- kirim, ulangi, edit ---------- */
 let edit = null; // { id, i }: pesan pengguna ke-i yang sedang diedit
+let actIdx = null; // pesan pengguna yang sedang diketuk (tombol Edit hanya tampil untuk yang ini)
 function rebuildHist(ch) { // riwayat teks dibangun ulang dari pesan yang tersisa (hanya pasangan pertanyaan + jawaban)
   const h = [], m = ch.msgs;
   for (let i = 0; i < m.length - 1; i++) {
@@ -489,7 +491,7 @@ async function send(text) {
     if (!ch) ch = createChat(q);
     ch.msgs.push({ r: 'u', t: q });
   }
-  edit = null; ch.updated = Date.now(); persistDb();
+  edit = null; actIdx = null; ch.updated = Date.now(); persistDb();
   document.querySelectorAll('.ai-row textarea').forEach(t => { t.value = ''; autosize(t); });
   await runTurn(ch, q);
 }
@@ -497,17 +499,17 @@ function redo() { // "Coba lagi" setelah galat, atau "Ulangi jawaban": buang jaw
   const ch = cur(); if (!ch || busy) return;
   while (ch.msgs.length && ch.msgs[ch.msgs.length - 1].r !== 'u') ch.msgs.pop();
   const last = ch.msgs[ch.msgs.length - 1]; if (!last) return;
-  edit = null; rebuildHist(ch); persistDb(); runTurn(ch, last.t);
+  edit = null; actIdx = null; rebuildHist(ch); persistDb(); runTurn(ch, last.t);
 }
 function startEdit(i, view) {
   const ch = cur(); if (!ch || busy || !ch.msgs[i] || ch.msgs[i].r !== 'u') return;
-  edit = { id: ch.id, i }; refreshLog();
+  edit = { id: ch.id, i }; actIdx = null; refreshLog(true);
   const ta = view && view.querySelector('textarea');
   if (ta) { ta.value = ch.msgs[i].t; autosize(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
 }
 function cancelEdit(view) {
   edit = null; const ta = view && view.querySelector('textarea'); if (ta) { ta.value = ''; autosize(ta); }
-  refreshLog();
+  refreshLog(true);
 }
 
 /* ---------- kotak di Setelan ---------- */
@@ -539,6 +541,7 @@ async function testConn() {
 
 /* ---------- event ---------- */
 document.addEventListener('click', e => {
+  if (actIdx !== null && !e.target.closest('[data-ai="bubble"], [data-ai="edit"]')) { actIdx = null; refreshLog(true); }
   const t = e.target.closest('[data-ai]'); if (!t) return;
   const a = t.dataset.ai, d = loadDb();
   if (a === 'send') { const v = t.closest('.ai-view'), q = v && v.querySelector('textarea'); send(q && q.value); }
@@ -546,6 +549,7 @@ document.addEventListener('click', e => {
   else if (a === 'rename') startRename(t.matches('[data-ai-title]') ? t : titleHost());
   else if (a === 'rename-item') { if (busy || !overlay) return; d.active = t.dataset.id; persistDb(); setDrawer(false); refresh(); startRename(titleHost()); }
   else if (a === 'retry' || a === 'regen') redo();
+  else if (a === 'bubble') { if (busy) return; const i = Number(t.dataset.i); actIdx = actIdx === i ? null : i; refreshLog(true); }
   else if (a === 'edit') startEdit(Number(t.dataset.i), t.closest('.ai-view'));
   else if (a === 'edit-cancel') cancelEdit(t.closest('.ai-view'));
   else if (a === 'open') openFull();

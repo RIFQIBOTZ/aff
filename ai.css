@@ -94,3 +94,7 @@
 .ai-editbar[hidden]{display:none}
 .ai-editbar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-editbar+.ai-row{margin-top:8px}
+
+/* tombol Edit muncul saat bubble pertanyaan diketuk */
+.ai-m.u[data-ai="bubble"]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ai-m.u.sel{border-color:rgba(82,214,255,.55)}
