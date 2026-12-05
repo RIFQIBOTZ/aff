@@ -1,0 +1,80 @@
+/* Kartu Tanya AI (tab Analisis) dan kotak Asisten AI (Setelan). Memakai variabel dari style.css. */
+.ai-card{margin-bottom:14px}
+.ai-chips{display:flex;gap:8px;overflow-x:auto;margin:12px -2px 0;padding:2px;scrollbar-width:none}
+.ai-chips::-webkit-scrollbar{display:none}
+.ai-chips button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:.8rem;font-weight:600;white-space:nowrap}
+.ai-chips button:active{transform:scale(.96)}
+
+.ai-log{display:grid;gap:10px;margin-top:12px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
+.ai-log:empty{display:none}
+.ai-m{padding:10px 12px;border-radius:14px;font-size:.86rem;line-height:1.55;overflow-wrap:anywhere}
+.ai-m.u{justify-self:end;max-width:88%;background:rgba(82,214,255,.1);border:1px solid rgba(82,214,255,.22)}
+.ai-m.a{background:rgba(255,255,255,.04);border:1px solid var(--line);border-left:4px solid var(--mint)}
+.ai-m.a p{margin:0 0 6px}.ai-m.a p:last-child{margin-bottom:0}
+.ai-m.a ul{margin:0 0 6px;padding-left:18px}
+.ai-m.a b{color:var(--lime)}
+.ai-m.e{background:rgba(255,77,106,.1);border:1px solid rgba(255,77,106,.28);color:#ff8a9c}
+.ai-m.wait{color:var(--muted);animation:ai-pulse 1.2s ease-in-out infinite}
+@keyframes ai-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ai-m.wait{animation:none}}
+
+.ai-row{display:flex;gap:10px;align-items:flex-end;margin-top:12px}
+.ai-row textarea{flex:1;min-height:46px;max-height:140px;padding:11px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .9rem var(--font);resize:none;overflow-y:auto}
+.ai-row textarea:focus,.ai-f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,255,58,.18)}
+.ai-send{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--lime),var(--mint));color:var(--ink);font-weight:700;font-size:.88rem}
+.ai-send:disabled{opacity:.4}
+.ai-note{margin-top:12px;font-size:.76rem}
+
+.ai-f{display:grid;gap:6px;margin-bottom:12px;color:var(--muted);font-size:.78rem}
+.ai-f input{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .88rem var(--mono)}
+.ai-status{min-height:1.4em;margin:0 0 12px;font-size:.82rem}
+.ai-status.bad{color:#ff8a9c}
+#ai-box .ctrls button{flex:1}
+
+/* ---------- tombol ikon, judul obrolan ---------- */
+.ai-tools{margin-left:auto;display:flex;gap:8px}
+.ai-ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text)}
+.ai-ib:active{transform:scale(.94)}
+.ai-ib.sm{width:40px;height:40px;color:var(--muted)}
+.ai-ib .i{width:20px;height:20px}
+.ai-sub{margin:-6px 0 0;color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-sub[hidden],[data-ai-empty][hidden]{display:none}
+
+/* ---------- layar penuh ---------- */
+.aif{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--text);outline:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.aif-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.aif-ttl{flex:1;min-width:0}
+.aif-ttl b{display:block;font:600 .95rem var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aif-body{position:relative;flex:1;min-height:0;display:flex}
+.aif-chat{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 14px 12px}
+.aif-chat>*{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+.aif-chat .ai-log{flex:1;min-height:0;max-height:none;align-content:start;padding:14px 0}
+.aif-chat .ai-log:empty{display:none}
+.aif-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.aif-empty h2{margin:0;font:600 1.15rem var(--font)}
+.aif-chat .ai-chips.wrap{flex-wrap:wrap;justify-content:center;overflow:visible;margin:0}
+.aif-chat .ai-row{margin-top:8px;flex:none}
+.aif-chat .ai-note{margin-top:8px;font-size:.72rem;flex:none}
+
+.aif-drawer{position:absolute;z-index:3;top:0;bottom:0;left:0;width:min(84%,320px);display:flex;flex-direction:column;gap:10px;padding:12px;
+  background:var(--surface,#0b1a15);border-right:1px solid var(--line2);transform:translateX(-102%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s}
+.aif.drawer-open .aif-drawer{transform:none;visibility:visible;transition:transform .28s ease}
+.aif-scrim{position:absolute;z-index:2;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .28s}
+.aif.drawer-open .aif-scrim{opacity:1;pointer-events:auto}
+.aif-newbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--lime),var(--mint));color:var(--ink);font-weight:700;font-size:.88rem;flex:none}
+.aif-newbtn .i{width:18px;height:18px}
+.aif-list{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow-y:auto;display:grid;gap:6px;align-content:start}
+.aif-list li{display:flex;align-items:center;gap:4px}
+.aif-item{flex:1;min-width:0;min-height:48px;padding:6px 12px;border-radius:12px;border:1px solid transparent;background:none;color:var(--text);text-align:left;display:grid;gap:1px}
+.aif-item b{font:600 .86rem var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aif-item small{color:var(--muted);font-size:.72rem}
+.aif-list li.on .aif-item{background:rgba(184,255,58,.1);border-color:rgba(184,255,58,.25)}
+.aif-none{color:var(--muted);font-size:.84rem;padding:10px 4px}
+.aif-wipeall{flex:none;min-height:44px;border-radius:12px;border:1px dashed var(--line2);background:none;color:var(--muted);font-size:.8rem}
+
+@media (min-width:820px){
+  .aif-drawer{position:static;transform:none;visibility:visible;width:300px;flex:none;transition:none}
+  .aif-scrim,.aif-menu{display:none}
+}
+@media (prefers-reduced-motion:reduce){.aif-drawer,.aif-scrim{transition:none}}
