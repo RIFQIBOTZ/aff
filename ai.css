@@ -83,3 +83,14 @@
 .ai-sub[data-ai]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;min-height:24px}
 .aif-rename{width:100%;min-height:44px;padding:6px 12px;border-radius:12px;border:1px solid var(--lime);background:rgba(0,0,0,.35);color:var(--text);font:600 .95rem var(--font);box-shadow:0 0 0 3px rgba(184,255,58,.18);outline:none}
 .aif-ttl b[data-ai]{cursor:pointer}
+
+/* ---------- ulangi, coba lagi, edit pesan ---------- */
+.ai-act{display:flex;gap:6px;margin-top:-4px}
+.ai-act.u{justify-content:flex-end}
+.ai-mini{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font-size:.78rem;font-weight:600}
+.ai-mini:active{transform:scale(.96)}
+.ai-mini .i{width:15px;height:15px}
+.ai-editbar{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:10px;padding:4px 4px 4px 12px;border-radius:12px;background:rgba(82,214,255,.08);border:1px solid rgba(82,214,255,.22);font-size:.78rem}
+.ai-editbar[hidden]{display:none}
+.ai-editbar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-editbar+.ai-row{margin-top:8px}

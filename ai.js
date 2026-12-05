@@ -346,17 +346,24 @@ const ic = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const P = {
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   plus: 'M12 5v14M5 12h14', full: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',
-  close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', menu: 'M4 7h16M4 12h16M4 17h16', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+  close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', menu: 'M4 7h16M4 12h16M4 17h16', retry: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
 };
 const CHIPS = ['Ringkasan 7 hari terakhir', 'Komisi kemarin berapa?', 'Metode mana yang konversinya paling bagus?', 'Berapa sharelink untuk 100 klik?'];
 const chipsHTML = cls => `<div class="ai-chips ${cls || ''}" data-ai-empty>${CHIPS.map(t => `<button type="button" data-ai="chip">${esc(t)}</button>`).join('')}</div>`;
 const NOTE = '<p class="dim ai-note">Angka dihitung aplikasi, bukan ditebak AI, dan AI hanya bisa membaca. Yang dikirim ke Google: pertanyaanmu dan hasil hitungan yang diminta AI (tanpa ID pesanan atau klik). Obrolan tersimpan di perangkat ini saja.</p>';
-const composer = id => `<div class="ai-row"><textarea id="${id}" rows="1" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
+const composer = id => `<div class="ai-editbar" hidden><span></span><button type="button" class="ai-mini" data-ai="edit-cancel">Batal</button></div><div class="ai-row"><textarea id="${id}" rows="1" maxlength="400" placeholder="Contoh: komisi tgl 27 berapa?" aria-label="Pertanyaan"></textarea><button type="button" class="ai-send" data-ai="send">Tanya</button></div>`;
 
 function logHTML(ch) {
-  const m = ch ? ch.msgs : [];
-  return m.map(x => x.r === 'u' ? `<div class="ai-m u">${esc(x.t)}</div>` : x.r === 'e' ? `<div class="ai-m e" role="alert">${esc(x.t)}</div>` : `<div class="ai-m a">${fmt(x.t)}</div>`).join('')
-    + (busy && ch && busyId === ch.id ? '<div class="ai-m a wait" role="status">Menghitung…</div>' : '');
+  const m = ch ? ch.msgs : [], last = m.length - 1, idle = !busy;
+  const act = (cls, html) => `<div class="ai-act ${cls}">${html}</div>`;
+  const redoBtn = (a, label) => `<button type="button" class="ai-mini" data-ai="${a}">${ic(P.retry)}${label}</button>`;
+  const out = m.map((x, i) => {
+    if (x.r === 'u') return `<div class="ai-m u">${esc(x.t)}</div>` + (idle ? act('u', `<button type="button" class="ai-mini" data-ai="edit" data-i="${i}" aria-label="Edit pesan">${ic(P.edit)}Edit</button>`) : '');
+    if (x.r === 'e') return `<div class="ai-m e" role="alert">${esc(x.t)}</div>` + (idle && i === last ? act('', redoBtn('retry', 'Coba lagi')) : '');
+    return `<div class="ai-m a">${fmt(x.t)}</div>` + (idle && i === last ? act('', redoBtn('regen', 'Ulangi jawaban')) : '');
+  }).join('');
+  const orphan = idle && last >= 0 && m[last].r === 'u' ? act('', redoBtn('retry', 'Coba lagi')) : ''; // pertanyaan tanpa jawaban (mis. setelah app dibuka ulang)
+  return out + orphan + (busy && ch && busyId === ch.id ? '<div class="ai-m a wait" role="status">Menghitung…</div>' : '');
 }
 const agoTxt = ms => {
   const d = dayW(ms), t = dayW(Date.now()), y = dayW(Date.now() - 86400000), hm = hhmm(Math.floor(ms / 1000));
@@ -371,9 +378,11 @@ function listHTML() {
 /* Pembaruan sebagian, supaya kolom ketik tidak kehilangan fokus dan layar tidak loncat saat judul datang. */
 function refreshLog() {
   const ch = cur();
+  if (edit && (!ch || edit.id !== ch.id || !ch.msgs[edit.i])) edit = null;
   document.querySelectorAll('.ai-view').forEach(v => {
     const log = v.querySelector('.ai-log'); if (log) { log.innerHTML = logHTML(ch); log.scrollTop = log.scrollHeight; }
     v.querySelectorAll('[data-ai="send"]').forEach(b => lock(b, busy));
+    v.querySelectorAll('.ai-editbar').forEach(bar => { bar.hidden = !edit; const sp = bar.querySelector('span'); if (edit && sp) sp.textContent = 'Mengedit: ' + ch.msgs[edit.i].t.slice(0, 40); });
     v.querySelectorAll('[data-ai-empty]').forEach(e => { e.hidden = !!(ch && ch.msgs.length); });
   });
 }
@@ -454,19 +463,51 @@ function startRename(host) {
 }
 const titleHost = () => (overlay ? overlay.querySelector('[data-ai-title]') : document.querySelector('.ai-sub[data-ai-title]'));
 
+/* ---------- kirim, ulangi, edit ---------- */
+let edit = null; // { id, i }: pesan pengguna ke-i yang sedang diedit
+function rebuildHist(ch) { // riwayat teks dibangun ulang dari pesan yang tersisa (hanya pasangan pertanyaan + jawaban)
+  const h = [], m = ch.msgs;
+  for (let i = 0; i < m.length - 1; i++) {
+    if (m[i].r === 'u' && m[i + 1].r === 'a') { h.push({ role: 'user', parts: [{ text: m[i].t }] }, { role: 'model', parts: [{ text: m[i + 1].t }] }); i++; }
+  }
+  ch.hist = h.slice(-HIST_MAX);
+}
+async function runTurn(ch, q) {
+  busy = true; busyId = ch.id; refresh();
+  try { ch.msgs.push({ r: 'a', t: await ask(q, ch) }); ch.updated = Date.now(); }
+  catch (e) { ch.msgs.push({ r: 'e', t: e instanceof AIError ? e.message : 'Terjadi galat: ' + (e && e.message ? e.message : 'tidak diketahui') }); }
+  busy = false; persistDb(); refresh();
+}
 async function send(text) {
   const q = String(text || '').trim();
   if (!q || busy) return;
   let ch = cur();
-  if (!ch) ch = createChat(q);
-  ch.msgs.push({ r: 'u', t: q }); ch.updated = Date.now(); persistDb();
-  busy = true; busyId = ch.id;
+  if (edit && ch && edit.id === ch.id && ch.msgs[edit.i]) {
+    if (ch.msgs.length - edit.i > 2 && !confirm('Pesan setelahnya ikut dihapus. Lanjut?')) return;
+    ch.msgs = ch.msgs.slice(0, edit.i); ch.msgs.push({ r: 'u', t: q }); rebuildHist(ch);
+  } else {
+    if (!ch) ch = createChat(q);
+    ch.msgs.push({ r: 'u', t: q });
+  }
+  edit = null; ch.updated = Date.now(); persistDb();
   document.querySelectorAll('.ai-row textarea').forEach(t => { t.value = ''; autosize(t); });
-  refresh();
-  try {
-    ch.msgs.push({ r: 'a', t: await ask(q, ch) }); ch.updated = Date.now();
-  } catch (e) { ch.msgs.push({ r: 'e', t: e instanceof AIError ? e.message : 'Terjadi galat: ' + (e && e.message ? e.message : 'tidak diketahui') }); }
-  busy = false; persistDb(); refresh();
+  await runTurn(ch, q);
+}
+function redo() { // "Coba lagi" setelah galat, atau "Ulangi jawaban": buang jawaban/galat terakhir, tanya ulang pertanyaan yang sama
+  const ch = cur(); if (!ch || busy) return;
+  while (ch.msgs.length && ch.msgs[ch.msgs.length - 1].r !== 'u') ch.msgs.pop();
+  const last = ch.msgs[ch.msgs.length - 1]; if (!last) return;
+  edit = null; rebuildHist(ch); persistDb(); runTurn(ch, last.t);
+}
+function startEdit(i, view) {
+  const ch = cur(); if (!ch || busy || !ch.msgs[i] || ch.msgs[i].r !== 'u') return;
+  edit = { id: ch.id, i }; refreshLog();
+  const ta = view && view.querySelector('textarea');
+  if (ta) { ta.value = ch.msgs[i].t; autosize(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+function cancelEdit(view) {
+  edit = null; const ta = view && view.querySelector('textarea'); if (ta) { ta.value = ''; autosize(ta); }
+  refreshLog();
 }
 
 /* ---------- kotak di Setelan ---------- */
@@ -504,6 +545,9 @@ document.addEventListener('click', e => {
   else if (a === 'chip') send(t.textContent);
   else if (a === 'rename') startRename(t.matches('[data-ai-title]') ? t : titleHost());
   else if (a === 'rename-item') { if (busy || !overlay) return; d.active = t.dataset.id; persistDb(); setDrawer(false); refresh(); startRename(titleHost()); }
+  else if (a === 'retry' || a === 'regen') redo();
+  else if (a === 'edit') startEdit(Number(t.dataset.i), t.closest('.ai-view'));
+  else if (a === 'edit-cancel') cancelEdit(t.closest('.ai-view'));
   else if (a === 'open') openFull();
   else if (a === 'close') closeFull();
   else if (a === 'drawer') setDrawer(!(overlay && overlay.classList.contains('drawer-open')));
