@@ -328,6 +328,10 @@ if (typeof document === 'undefined') return;
 
 /* ---------- tampilan ---------- */
 let busy = false, busyId = null, overlay = null, lastFocus = null;
+/* Tombol yang baru ditekan masih memegang fokus. Jangan matikan dengan atribut disabled: di WebView Android itu bisa membuat fokus macet
+   sehingga keyboard tampil tapi tidak mengisi kolom ketik (di semua kolom) sampai app dibuka ulang. Pakai aria-disabled; klik saat sibuk
+   diabaikan oleh penjaga busy/testing di bawah. */
+const lock = (b, on) => { if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); };
 const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 function fmt(t) {
   let out = '', list = false;
@@ -369,7 +373,7 @@ function refreshLog() {
   const ch = cur();
   document.querySelectorAll('.ai-view').forEach(v => {
     const log = v.querySelector('.ai-log'); if (log) { log.innerHTML = logHTML(ch); log.scrollTop = log.scrollHeight; }
-    v.querySelectorAll('[data-ai="send"]').forEach(b => { b.disabled = busy; });
+    v.querySelectorAll('[data-ai="send"]').forEach(b => lock(b, busy));
     v.querySelectorAll('[data-ai-empty]').forEach(e => { e.hidden = !!(ch && ch.msgs.length); });
   });
 }
@@ -475,9 +479,11 @@ function renderSettings() {
 function setStatus(t, bad) { const el = document.getElementById('ai-status'); if (!el) return; el.textContent = t; el.className = 'dim ai-status' + (bad ? ' bad' : ''); }
 const fieldCfg = () => { const k = document.getElementById('ai-key'), m = document.getElementById('ai-model'), old = cfg(); return { key: (k && k.value.trim()) || old.key, model: (m && m.value.trim()) || DEF_MODEL }; };
 
+let testing = false;
 async function testConn() {
+  if (testing) return;
   const c = fieldCfg(); if (!c.key) { setStatus('Isi API key dulu.', true); return; }
-  const b = document.getElementById('ai-test'); if (b) b.disabled = true; setStatus('Menguji koneksi…');
+  const b = document.getElementById('ai-test'); testing = true; if (b) lock(b, true); setStatus('Menguji koneksi…');
   try {
     const j = await gem(c, { contents: [{ role: 'user', parts: [{ text: 'Balas dengan satu kata: OK' }] }] });
     const ok = j.candidates && j.candidates[0] && j.candidates[0].content;
@@ -487,7 +493,7 @@ async function testConn() {
       setStatus('Terhubung. Model ' + modelName(c.model) + ' menjawab' + (saved ? ' dan sudah disimpan.' : ', tapi gagal disimpan. Tekan Simpan.'), !saved);
     } else setStatus('Terhubung, tapi model tidak memberi jawaban. Coba model lain.', true);
   } catch (e) { setStatus(e instanceof AIError ? e.message : 'Gagal menguji koneksi.', true); }
-  if (b) b.disabled = false;
+  finally { testing = false; if (b) lock(b, false); }
 }
 
 /* ---------- event ---------- */

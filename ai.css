@@ -22,7 +22,7 @@
 .ai-row textarea{flex:1;min-height:46px;max-height:140px;padding:11px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:var(--text);font:500 .9rem var(--font);resize:none;overflow-y:auto}
 .ai-row textarea:focus,.ai-f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,255,58,.18)}
 .ai-send{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--lime),var(--mint));color:var(--ink);font-weight:700;font-size:.88rem}
-.ai-send:disabled{opacity:.4}
+.ai-send[aria-disabled="true"],#ai-test[aria-disabled="true"]{opacity:.4}
 .ai-note{margin-top:12px;font-size:.76rem}
 
 .ai-f{display:grid;gap:6px;margin-bottom:12px;color:var(--muted);font-size:.78rem}
