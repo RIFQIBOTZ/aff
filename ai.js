@@ -208,8 +208,71 @@ const TOOLS = {
       keyakinan_saran: st.jumlah_hari_sampel < 14 ? 'rendah (sampel kurang dari 14 hari)' : 'sedang',
       caveat: 'Klik per sharelink naik-turun antar hari dan sebagian klik datang dari postingan lama; sajikan sebagai rentang, bukan angka pasti.'
     };
+  },
+
+  waktu_sharelink(a) {
+    const r = rangeOf(a); if (r.error) return r;
+    const n = a && a.target_sharelink != null && a.target_sharelink !== '' ? Number(a.target_sharelink) : null;
+    if (n != null && (!isFinite(n) || n <= 0)) return { error: 'target_sharelink harus angka positif.' };
+    const st = sessionTimes(r);
+    const out = { rentang: spanOf(r), dasar: st.dasar, ...st.stats };
+    if (n != null) {
+      if (!st.stats.jumlah_sesi_sampel) out.estimasi = { target_sharelink: n, catatan: 'Tidak ada sesi dengan durasi dan sharelink pada rentang ini, estimasi tidak bisa dibuat.' };
+      else {
+        const p = st.pace, m = x => r0(x * n);
+        out.estimasi = {
+          target_sharelink: n,
+          menit_tengah_pakai_median: m(p.med), menit_pakai_gabungan: m(p.gab),
+          menit_rentang_wajar_kuartil: [m(p.q1), m(p.q3)], menit_tercepat_pakai_min: m(p.min), menit_terlambat_pakai_maks: m(p.max),
+          keyakinan_saran: st.stats.jumlah_sesi_sampel < 10 ? 'rendah (kurang dari 10 sesi)' : 'sedang',
+          caveat: 'Asumsi kecepatan sesi lalu berlaku juga untuk sesi panjang; belum terbukti, karena kelelahan atau stok produk bisa memperlambat. Sajikan sebagai rentang menit/jam, bukan angka pasti.'
+        };
+      }
+    }
+    out.sesi = st.rows.slice(-31);
+    if (st.rows.length > 31) out.terpotong = true;
+    if (st.active) out.sesi_berjalan = st.active;
+    return out;
   }
 };
+
+/* Waktu sesi: durasi = waktu timer berjalan (jeda tidak dihitung), dari data sesi di Riwayat. Waktu per tap hanya
+   tersimpan selama sesi masih berjalan, jadi durasi tidak bisa dipecah per metode untuk sesi yang sudah selesai. */
+function quant(v, q) { const i = (v.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return v[lo] + (v[hi] - v[lo]) * (i - lo); }
+function sessionTimes(r) {
+  const inR = d => (!r.from || d >= r.from) && (!r.to || d <= r.to);
+  const rows = sessions().filter(x => x && isFinite(x.start) && inR(dayW(x.start))).sort((p, q) => p.start - q.start).map(x => {
+    const lk = linksOf(x), mins = isFinite(x.duration) && x.duration > 0 ? x.duration / 60000 : 0, log = Array.isArray(x.log) ? x.log : [];
+    let jedaMs = 0, pAt = null;
+    log.forEach(e => { if (e.e === 'pause') pAt = e.t; else if ((e.e === 'resume' || e.e === 'stop') && pAt != null) { jedaMs += Math.max(0, e.t - pAt); pAt = null; } });
+    return {
+      tanggal: dayW(x.start), hari: hariOf(dayW(x.start)), jam_mulai: hhmm(x.start / 1000), durasi_aktif_menit: r2(mins),
+      sharelink: lk, per_metode: Object.fromEntries(SESSK.filter(k => x.links && x.links[k]).map(k => [MN[k], x.links[k]])),
+      menit_per_sharelink: lk && mins ? r2(mins / lk) : null, sharelink_per_jam: lk && mins ? r2(lk / (mins / 60)) : null,
+      jeda_kali: log.filter(e => e.e === 'pause').length, total_jeda_menit: r0(jedaMs / 60000),
+      durasi_pernah_diedit: log.some(e => e.e === 'edit') || undefined
+    };
+  });
+  const ok = rows.filter(x => x.menit_per_sharelink != null);
+  const totM = ok.reduce((a, x) => a + x.durasi_aktif_menit, 0), totL = ok.reduce((a, x) => a + x.sharelink, 0);
+  let active = null;
+  if (typeof S !== 'undefined' && S && S.active && isFinite(S.active.startedAt)) {
+    const a = S.active, now = Date.now(), ms = (a.acc || 0) + (a.resumedAt ? now - a.resumedAt : 0), taps = Array.isArray(a.taps) ? a.taps : [];
+    active = { tanggal_mulai: dayW(a.startedAt), jam_mulai: hhmm(a.startedAt / 1000), status: a.resumedAt ? 'berjalan' : 'dijeda', durasi_aktif_menit: r2(ms / 60000), sharelink: taps.length,
+      catatan: 'Sesi belum selesai, tidak ikut statistik di atas.' };
+  }
+  const dasar = 'durasi aktif timer per sesi (jeda tidak dihitung), menurut tanggal mulai sesi (WIB); waktu tidak bisa dipecah per metode';
+  if (!ok.length) return { rows, active, dasar, stats: { jumlah_sesi: rows.length, jumlah_sesi_sampel: 0, catatan: 'Tidak ada sesi dengan durasi dan sharelink pada rentang ini.' } };
+  const v = ok.map(x => x.durasi_aktif_menit / x.sharelink).sort((p, q) => p - q);
+  const pace = { med: quant(v, 0.5), q1: quant(v, 0.25), q3: quant(v, 0.75), min: v[0], max: v[v.length - 1], gab: totM / totL };
+  return { rows, active, dasar, pace, stats: {
+    jumlah_sesi: rows.length, jumlah_sesi_sampel: ok.length, total_durasi_aktif_menit: r0(totM), total_sharelink: totL,
+    menit_per_sharelink: { gabungan_total: r2(pace.gab), median_per_sesi: r2(pace.med), kuartil_bawah: r2(pace.q1), kuartil_atas: r2(pace.q3), min: r2(pace.min), maks: r2(pace.max) },
+    sharelink_per_jam_gabungan: r2(totL / (totM / 60)),
+    rata_rata_durasi_sesi_menit: r0(totM / ok.length), sesi_durasi_pernah_diedit: rows.filter(x => x.durasi_pernah_diedit).length,
+    caveat: 'Durasi = timer berjalan, termasuk waktu tidak posting sebelum dijeda; sesi yang durasinya diedit memakai angka hasil edit.'
+  } };
+}
 
 function dayRatios(r) {
   const s = store(), inR = d => (!r.from || d >= r.from) && (!r.to || d <= r.to);
@@ -244,8 +307,10 @@ const DECLS = [
       from: rangeP.properties.from, to: rangeP.properties.to,
       metode: { type: 'string', description: 'Opsional, batasi ke satu metode: manual, gpt, claude, koleksi, cooler, 3dmark.' },
       top: { type: 'number', description: 'Opsional, jumlah baris maksimum (bawaan 15; 31 untuk tanggal).' } }, required: ['kelompok'] } },
-  { name: 'perkiraan_sharelink', description: 'Perkiraan jumlah sharelink yang dibutuhkan untuk mencapai target klik, berupa rentang berdasarkan data klik per sharelink.',
-    parameters: { type: 'object', properties: { target_klik: { type: 'number', description: 'Target jumlah klik.' }, from: rangeP.properties.from, to: rangeP.properties.to }, required: ['target_klik'] } }
+  { name: 'perkiraan_sharelink', description: 'Perkiraan jumlah sharelink yang dibutuhkan untuk mencapai target KLIK, berupa rentang berdasarkan data klik per sharelink. Bukan untuk pertanyaan soal waktu/durasi.',
+    parameters: { type: 'object', properties: { target_klik: { type: 'number', description: 'Target jumlah klik.' }, from: rangeP.properties.from, to: rangeP.properties.to }, required: ['target_klik'] } },
+  { name: 'waktu_sharelink', description: 'Data WAKTU sesi posting sharelink dari Riwayat: durasi aktif tiap sesi, jam mulai, jeda, menit per sharelink, sharelink per jam. Isi target_sharelink untuk estimasi berapa menit yang dibutuhkan untuk N sharelink. Pakai untuk pertanyaan durasi, kecepatan posting, "berapa lama", "estimasi waktu". Rentang = tanggal mulai sesi.',
+    parameters: { type: 'object', properties: { target_sharelink: { type: 'number', description: 'Opsional, jumlah sharelink yang ingin diestimasi waktunya.' }, from: { type: 'string', description: 'Tanggal mulai sesi awal, YYYY-MM-DD. Kosongkan untuk dari awal data.' }, to: { type: 'string', description: 'Tanggal mulai sesi akhir, YYYY-MM-DD. Kosongkan untuk sampai akhir data.' } } } }
 ];
 
 function runTool(name, args) {
@@ -261,6 +326,7 @@ function digest() {
   const from = dayW(Date.parse(b.max + 'T00:00:00Z') - 13 * 86400000);
   const from7 = dayW(Date.parse(b.max + 'T00:00:00Z') - 6 * 86400000);
   const d = { semua_data: TOOLS.ringkasan_rentang({}), tujuh_hari_terakhir_data: TOOLS.ringkasan_rentang({ from: from7, to: b.max }), per_metode_semua_data: TOOLS.per_metode({}).metode, per_hari_14_hari_terakhir: TOOLS.per_hari({ from, to: b.max }).hari, klik_per_sharelink: TOOLS.klik_per_sharelink({}) };
+  const w = TOOLS.waktu_sharelink({}); delete w.sesi; delete w.sesi_berjalan; delete w.rentang; d.waktu_sesi_semua_data = w;
   delete d.klik_per_sharelink.hari; delete d.semua_data.tanggal_dengan_laporan_klik; delete d.tujuh_hari_terakhir_data.dasar;
   return JSON.stringify(d);
 }
@@ -274,10 +340,10 @@ Data tersedia: ${b ? b.min + ' sampai ' + b.max : 'belum ada'}. Tanggal dengan l
 ${dg ? 'RINGKASAN DATA (dihitung aplikasi, sudah siap pakai): ' + dg : ''}
 
 Aturan:
-1. Semua angka WAJIB berasal dari RINGKASAN DATA di atas atau dari hasil fungsi. Jangan menghitung ulang, menjumlahkan sendiri, menebak, atau mengarang angka; "7 hari terakhir" sudah ada di tujuh_hari_terakhir_data (sebut rentang tanggalnya). Nama hari ambil dari field hari. Kalau ringkasan sudah cukup, jawab langsung tanpa memanggil fungsi. Kalau perlu rentang, tanggal, atau rincian yang tidak ada di ringkasan, panggil fungsi, dan panggil semua fungsi yang dibutuhkan sekaligus dalam satu giliran. Kalau pertanyaan butuh pengelompokan lain (per tanggal pesan, jam, hari dalam minggu, produk, kategori, status), pakai analisis_kelompok; jangan menjawab \"tidak bisa\" sebelum mencoba fungsi itu. Baru kalau memang tidak ada fungsi yang cocok, katakan tidak bisa. Kamu BOLEH menganalisis: membandingkan, mencari pola, dan menyusun hipotesis dari angka-angka itu, asal angkanya dari data dan hipotesisnya ditandai jelas sebagai dugaan, bukan fakta. Korelasi bukan bukti sebab-akibat.
+1. Semua angka WAJIB berasal dari RINGKASAN DATA di atas atau dari hasil fungsi. Jangan menghitung ulang, menjumlahkan sendiri, menebak, atau mengarang angka; "7 hari terakhir" sudah ada di tujuh_hari_terakhir_data (sebut rentang tanggalnya). Nama hari ambil dari field hari. Kalau ringkasan sudah cukup, jawab langsung tanpa memanggil fungsi. Kalau perlu rentang, tanggal, atau rincian yang tidak ada di ringkasan, panggil fungsi, dan panggil semua fungsi yang dibutuhkan sekaligus dalam satu giliran. Kalau pertanyaan butuh pengelompokan lain (per tanggal pesan, jam, hari dalam minggu, produk, kategori, status), pakai analisis_kelompok; jangan menjawab \"tidak bisa\" sebelum mencoba fungsi itu. Pertanyaan soal WAKTU (durasi sesi, berapa lama, kecepatan posting, estimasi waktu untuk N sharelink, jam mulai sesi) pakai waktu_sharelink, dengan target_sharelink bila ditanya estimasi; ringkasannya ada di waktu_sesi_semua_data. Jangan tertukar dengan perkiraan_sharelink, yang menjawab target KLIK. Waktu tidak tersimpan per metode untuk sesi yang sudah selesai; katakan itu bila ditanya waktu per metode. Baru kalau memang tidak ada fungsi yang cocok, katakan tidak bisa. Kamu BOLEH menganalisis: membandingkan, mencari pola, dan menyusun hipotesis dari angka-angka itu, asal angkanya dari data dan hipotesisnya ditandai jelas sebagai dugaan, bukan fakta. Korelasi bukan bukti sebab-akibat.
 2. Secara bawaan pesanan dihitung menurut TANGGAL KLIK (sama dengan tab Analisis). Kalau pengguna minta berdasarkan tanggal/hari/jam pesan dibuat, pakai analisis_kelompok dengan basis_waktu=pesan dan jelaskan singkat bedanya. Selalu sebut dasar tanggal yang dipakai pada jawaban yang menyangkut pesanan atau komisi.
 3. Kalau data menunjukkan pesanan tidak dihitung, atau laporan klik tanggal itu belum diimpor, sebutkan secara eksplisit.
-4. Beri tanda keyakinan pada kesimpulan: [Keyakinan tinggi], [Keyakinan sedang], atau [Keyakinan rendah], dengan alasan singkat. Sampel kecil (di bawah 30 klik per metode, atau data di bawah 14 hari) berarti rendah, dan kesimpulan tentang tren atau perbandingan metode dari data sependek itu tidak boleh diberi keyakinan tinggi. Sebut angka konkret (konversi, komisi per metode) alih-alih kata "stabil" atau "signifikan". Perkiraan jumlah sharelink selalu berupa rentang.
+4. Beri tanda keyakinan pada kesimpulan: [Keyakinan tinggi], [Keyakinan sedang], atau [Keyakinan rendah], dengan alasan singkat. Sampel kecil (di bawah 30 klik per metode, atau data di bawah 14 hari) berarti rendah, dan kesimpulan tentang tren atau perbandingan metode dari data sependek itu tidak boleh diberi keyakinan tinggi. Sebut angka konkret (konversi, komisi per metode) alih-alih kata "stabil" atau "signifikan". Perkiraan jumlah sharelink dan estimasi waktu selalu berupa rentang; tulis waktu dalam jam dan menit bila lebih dari 60 menit.
 5. Kalau data kosong atau ada catatan tanpa data, katakan "Tidak ada data" untuk itu. Jangan mengisi dengan dugaan.
 6. Tanggal tanpa bulan (misalnya "tgl 27"): pakai bulan terbaru yang punya data pada hari itu menurut daftar tanggal di atas, dan sebutkan asumsi itu. "Kemarin", "minggu ini" dll dihitung dari tanggal hari ini. Kirim tanggal ke fungsi sebagai YYYY-MM-DD.
 7. Jawab dalam Bahasa Indonesia, ringkas, format uang Rp dengan pemisah ribuan. Pertanyaan sederhana sekitar 5 kalimat; analisis mendalam boleh lebih panjang (maks sekitar 15 baris) tapi pakai poin-poin pendek, jangan satu paragraf padat. Saran boleh diberikan bila diminta atau jelas membantu, dan harus ditandai sebagai saran.
