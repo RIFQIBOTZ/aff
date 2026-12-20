@@ -1,7 +1,7 @@
 'use strict';
 
 const KEY = 'sharelink-tracker-v1';
-const M = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI' };
+const M = { manual: 'Manual', gpt: 'IMAGE GPT', muse: 'MUSE', claude: 'IMAGE CLAUDE', koleksi: 'KOLEKSI' };
 const KEYS = Object.keys(M);
 const MIN_LINKS = 30; // patokan kasar: di bawah ini sampel dianggap terlalu kecil
 const IDLE_MIN = 20; // menit tanpa catatan sharelink sebelum muncul peringatan
@@ -14,7 +14,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const pad = n => String(n).padStart(2, '0');
 const sum = arr => arr.reduce((a, b) => a + b, 0);
 const num = (n, d = 1) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: d });
-const zero = () => ({ manual: 0, gpt: 0, claude: 0, muse: 0, koleksi: 0 });
+const zero = () => ({ manual: 0, gpt: 0, muse: 0, claude: 0, koleksi: 0 });
 
 /* ---------- data ---------- */
 function cleanLog(l) {
