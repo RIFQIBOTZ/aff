@@ -101,6 +101,14 @@
 .an-meth.m-cooler{--c:var(--mint)}
 .an-meth.m-3dmark{--c:var(--coral)}
 
-/* metode keempat (KOLEKSI): animasi masuk berurutan dan 4 kolom di layar lebar */
+/* ---------- metode IMAGE MUSE ---------- */
+:root{--muse:#9a6bff}
+.method.muse{--c:var(--muse)}
+.m.muse{--c:var(--muse)}
+.card.muse{--c:var(--muse)}
+.an-meth.m-muse{--c:var(--muse)}
+
+/* metode keempat & kelima (MUSE, KOLEKSI): animasi masuk berurutan dan 5 kolom di layar lebar */
 #tab-sesi .methods>.method:nth-child(4){animation-delay:.46s}
-@media (min-width:900px){#tab-sesi .methods{grid-template-columns:repeat(4,1fr)}}
+#tab-sesi .methods>.method:nth-child(5){animation-delay:.54s}
+@media (min-width:900px){#tab-sesi .methods{grid-template-columns:repeat(5,1fr)}}

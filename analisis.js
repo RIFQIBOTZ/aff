@@ -4,10 +4,10 @@
 'use strict';
 const RK = 'sharelink-reports-v1';
 const TZ = 7 * 3600;
-const MNAME = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
-const SESS = ['manual', 'gpt', 'claude', 'koleksi']; // metode yang dicatat per sesi di Riwayat
+const MNAME = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'IMAGE MUSE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
+const SESS = ['manual', 'gpt', 'claude', 'muse', 'koleksi']; // metode yang dicatat per sesi di Riwayat
 const zeroS = () => Object.fromEntries(SESS.map(k => [k, 0]));
-const KNOWN = { GPT: 'gpt', CLAUDE: 'claude', KOLEKSI: 'koleksi', '3DMARK': '3dmark', COOLER: 'cooler' };
+const KNOWN = { GPT: 'gpt', CLAUDE: 'claude', MUSE: 'muse', KOLEKSI: 'koleksi', '3DMARK': '3dmark', COOLER: 'cooler' };
 const label = k => MNAME[k] || (String(k).startsWith('x:') ? 'Tag tidak dikenali: ' + k.slice(2) : k);
 /* Tag mentah -> kunci metode. Kosong = manual. Tag asing tidak dibuang: jadi 'x:TAG' supaya terlihat, bisa digabung lewat alias. */
 function tagKey(raw, alias) {
@@ -17,6 +17,7 @@ function tagKey(raw, alias) {
   const n = t.replace(/[^A-Z0-9]/g, '');
   if (/GPT/.test(n)) return 'gpt';
   if (/CLAUDE/.test(n)) return 'claude';
+  if (/MUSE/.test(n)) return 'muse';
   if (/KOLEKSI/.test(n)) return 'koleksi';
   if (n === 'COOLER') return 'cooler';
   if (n.length >= 4 && lev(n, '3DMARK') <= 2) return '3dmark'; // salah ketik 3DMARK ikut kategori WEBSITE 3DMARK
@@ -261,7 +262,7 @@ function compute(st, sessions, rng) {
   active.forEach(o => keys.add(key(o.tag)));
   const sessR = sessions.filter(s => inR(dayOf(Math.floor(s.start / 1000)))); // semua sesi pada rentang
   const sess = sessR.filter(s => clickDays.has(dayOf(Math.floor(s.start / 1000)))); // hanya tanggal yang ada data kliknya (untuk klik per sharelink)
-  const ord = ['manual', 'gpt', 'claude', 'koleksi', 'cooler', '3dmark'], rank = k => (ord.indexOf(k) < 0 ? 99 : ord.indexOf(k));
+  const ord = ['manual', 'gpt', 'claude', 'muse', 'koleksi', 'cooler', '3dmark'], rank = k => (ord.indexOf(k) < 0 ? 99 : ord.indexOf(k));
   R.methods = [...keys].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(k => {
     const cl = clicks.filter(c => key(st.tags[c[2]]) === k).length, co = cohort.filter(o => key(o.tag) === k), mine = active.filter(o => key(o.tag) === k);
     // orders/comm: semua pesanan yang tanggal kliknya ada di rentang. matched/commMatch/conv/ci: hanya yang tanggal kliknya punya laporan klik.
@@ -332,7 +333,7 @@ function insights(R) {
     if (miss.length) out.push(`Tidak ada data klik pada ${miss.join(', ')} di tengah rentang. Kalau itu bukan hari tanpa klik, impor laporan klik tanggal tersebut.`);
   }
   if (man && man.clicks >= 30) {
-    R.methods.filter(m => ['gpt', 'claude', 'koleksi'].includes(m.key) && m.clicks).forEach(m => {
+    R.methods.filter(m => ['gpt', 'claude', 'muse', 'koleksi'].includes(m.key) && m.clicks).forEach(m => {
       if (m.clicks < 30) out.push(`${label(m.key)}: baru ${m.clicks} klik, masih terlalu sedikit untuk dibandingkan dengan Manual.`);
       else if (m.ci[0] > man.ci[1]) out.push(`${label(m.key)}: konversinya lebih tinggi dari Manual, dan rentang keyakinan 95% keduanya tidak tumpang tindih.`);
       else if (m.ci[1] < man.ci[0]) out.push(`${label(m.key)}: konversinya lebih rendah dari Manual, dan rentang keyakinan 95% keduanya tidak tumpang tindih.`);
@@ -411,8 +412,8 @@ function rangeCard(b) {
     <p class="dim">Data tersedia ${dmy(b.min)} sampai ${dmy(b.max)}.</p>`);
 }
 
-const KEYTAG = { manual: 'kosong', gpt: 'GPT', claude: 'CLAUDE', koleksi: 'KOLEKSI', '3dmark': '3DMARK', cooler: 'COOLER' };
-const aliasOpts = sug => [['manual', 'Manual'], ['gpt', 'IMAGE GPT'], ['claude', 'IMAGE CLAUDE'], ['koleksi', 'KOLEKSI'], ['cooler', 'WEBSITE COOLER'], ['3dmark', 'WEBSITE 3DMARK']]
+const KEYTAG = { manual: 'kosong', gpt: 'GPT', claude: 'CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI', '3dmark': '3DMARK', cooler: 'COOLER' };
+const aliasOpts = sug => [['manual', 'Manual'], ['gpt', 'IMAGE GPT'], ['claude', 'IMAGE CLAUDE'], ['muse', 'IMAGE MUSE'], ['koleksi', 'KOLEKSI'], ['cooler', 'WEBSITE COOLER'], ['3dmark', 'WEBSITE 3DMARK']]
   .map(([v, t]) => `<option value="${v}">${t}${v === sug ? ' (saran)' : ''}</option>`).join('');
 
 function methodsCard(R) {
@@ -461,7 +462,7 @@ function body(R, b) {
       (R.orders.length > 12 ? `<div class="ctrls"><button class="ghost" data-an="more">${showAll ? 'Ringkas' : 'Tampilkan semua'}</button></div>` : '')) +
     `<details class="an-how"><summary>Cara menghitung</summary><ul>
       <li>Waktu di laporan Shopee dianggap WIB.</li>
-      <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
+      <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, MUSE berarti IMAGE MUSE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
       <li>Riwayat diisi menurut tanggal klik, ke sesi yang jam-nya paling dekat dengan jam klik. Total per hari akurat, pembagian antar sesi hanya perkiraan. Pesanan bertag website tidak masuk Riwayat.</li>
       <li>Semua pesanan dimasukkan ke tanggal kliknya, bukan tanggal pesannya. Klik tanggal 7 yang dipesan tanggal 10 dihitung di tanggal 7, di Ringkasan, status, daftar pesanan, dan per metode.</li>
       <li>Yang dihitung hanya pesanan yang tanggal kliknya ada di laporan klik yang diimpor, supaya pembilang dan penyebut konversi satu periode. Pesanan lain tidak dihitung, tapi jumlah dan komisinya disebut di Ringkasan.</li>
