@@ -1,7 +1,7 @@
 'use strict';
 
 const KEY = 'sharelink-tracker-v1';
-const M = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'IMAGE MUSE', koleksi: 'KOLEKSI' };
+const M = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI' };
 const KEYS = Object.keys(M);
 const MIN_LINKS = 30; // patokan kasar: di bawah ini sampel dianggap terlalu kecil
 const IDLE_MIN = 20; // menit tanpa catatan sharelink sebelum muncul peringatan

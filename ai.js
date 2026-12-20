@@ -8,7 +8,7 @@ const DEF_MODEL = 'gemini-3.5-flash-lite'; // bisa diganti di Setelan; cek nama 
 const TZ = 7 * 3600;
 const HARI_URUT = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const stKind = s => /batal|cancel/i.test(s) ? 'bad' : /belum\s*dibayar|unpaid|menunggu\s*pembayaran/i.test(s) ? 'unpaid' : /tunda|proses|pending/i.test(s) ? 'wait' : 'ok'; // salinan statusKind di analisis.js
-const MN = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'IMAGE MUSE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
+const MN = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
 const SESSK = ['manual', 'gpt', 'claude', 'muse', 'koleksi'];
 const MAX_STEPS = 4, TIMEOUT = 60000, HIST_MAX = 12;
 
@@ -297,7 +297,7 @@ const DECLS = [
   { name: 'ringkasan_rentang', description: 'Ringkasan satu rentang: klik, pesanan, komisi, konversi dengan rentang keyakinan 95%, pesanan yang tidak dihitung.', parameters: rangeP },
   { name: 'per_hari', description: 'Rincian per tanggal dalam rentang: klik, pesanan, komisi, sharelink dicatat. Dipakai untuk hari terbaik atau tren.', parameters: rangeP },
   { name: 'detail_hari', description: 'Satu tanggal: klik, pesanan, komisi, sharelink per metode (sharelink_dicatat, dipecah per metode untuk tanggal ini saja), dan rincian per metode. per_hari dan per_metode TIDAK punya pecahan sharelink per metode per tanggal; untuk itu panggil detail_hari, sekali per tanggal yang diminta.', parameters: dateP },
-  { name: 'per_metode', description: 'Perbandingan per metode (Manual, IMAGE GPT, IMAGE CLAUDE, IMAGE MUSE, KOLEKSI, WEBSITE) dalam rentang: klik, pesanan, komisi, konversi, sharelink.', parameters: rangeP },
+  { name: 'per_metode', description: 'Perbandingan per metode (Manual, IMAGE GPT, IMAGE CLAUDE, MUSE, KOLEKSI, WEBSITE) dalam rentang: klik, pesanan, komisi, konversi, sharelink.', parameters: rangeP },
   { name: 'pesanan_tanggal', description: 'Daftar pesanan (maks 20) untuk satu tanggal klik: status, komisi, metode, jam, produk.', parameters: dateP },
   { name: 'klik_per_sharelink', description: 'Statistik klik per sharelink: rata-rata, median, min, maks, jumlah hari sampel.', parameters: rangeP },
   { name: 'analisis_kelompok', description: 'Pengelompokan fleksibel: pesanan, komisi, dan klik dikelompokkan per tanggal, jam (WIB), hari dalam minggu, metode, produk, kategori, atau status. Dengan basis_waktu=pesan, yang dipakai adalah tanggal/jam pesanan dibuat (bukan tanggal klik). Pakai ini untuk pertanyaan yang tidak terjawab ringkasan, misalnya "per tanggal pesan", "jam paling ramai", "hari terbaik", "produk terlaris", "komisi per kategori".',

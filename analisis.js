@@ -4,7 +4,7 @@
 'use strict';
 const RK = 'sharelink-reports-v1';
 const TZ = 7 * 3600;
-const MNAME = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'IMAGE MUSE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
+const MNAME = { manual: 'Manual', gpt: 'IMAGE GPT', claude: 'IMAGE CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI', cooler: 'WEBSITE COOLER', '3dmark': 'WEBSITE 3DMARK' };
 const SESS = ['manual', 'gpt', 'claude', 'muse', 'koleksi']; // metode yang dicatat per sesi di Riwayat
 const zeroS = () => Object.fromEntries(SESS.map(k => [k, 0]));
 const KNOWN = { GPT: 'gpt', CLAUDE: 'claude', MUSE: 'muse', KOLEKSI: 'koleksi', '3DMARK': '3dmark', COOLER: 'cooler' };
@@ -413,7 +413,7 @@ function rangeCard(b) {
 }
 
 const KEYTAG = { manual: 'kosong', gpt: 'GPT', claude: 'CLAUDE', muse: 'MUSE', koleksi: 'KOLEKSI', '3dmark': '3DMARK', cooler: 'COOLER' };
-const aliasOpts = sug => [['manual', 'Manual'], ['gpt', 'IMAGE GPT'], ['claude', 'IMAGE CLAUDE'], ['muse', 'IMAGE MUSE'], ['koleksi', 'KOLEKSI'], ['cooler', 'WEBSITE COOLER'], ['3dmark', 'WEBSITE 3DMARK']]
+const aliasOpts = sug => [['manual', 'Manual'], ['gpt', 'IMAGE GPT'], ['claude', 'IMAGE CLAUDE'], ['muse', 'MUSE'], ['koleksi', 'KOLEKSI'], ['cooler', 'WEBSITE COOLER'], ['3dmark', 'WEBSITE 3DMARK']]
   .map(([v, t]) => `<option value="${v}">${t}${v === sug ? ' (saran)' : ''}</option>`).join('');
 
 function methodsCard(R) {
@@ -462,7 +462,7 @@ function body(R, b) {
       (R.orders.length > 12 ? `<div class="ctrls"><button class="ghost" data-an="more">${showAll ? 'Ringkas' : 'Tampilkan semua'}</button></div>` : '')) +
     `<details class="an-how"><summary>Cara menghitung</summary><ul>
       <li>Waktu di laporan Shopee dianggap WIB.</li>
-      <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, MUSE berarti IMAGE MUSE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
+      <li>Metode dibaca dari Tag link: kosong berarti Manual, GPT berarti IMAGE GPT, CLAUDE berarti IMAGE CLAUDE, MUSE berarti MUSE, KOLEKSI berarti KOLEKSI, COOLER berarti WEBSITE COOLER, 3DMARK (termasuk salah ketiknya) berarti WEBSITE 3DMARK. Tag lain tampil sebagai tidak dikenali dan bisa digabung kalau itu typo.</li>
       <li>Riwayat diisi menurut tanggal klik, ke sesi yang jam-nya paling dekat dengan jam klik. Total per hari akurat, pembagian antar sesi hanya perkiraan. Pesanan bertag website tidak masuk Riwayat.</li>
       <li>Semua pesanan dimasukkan ke tanggal kliknya, bukan tanggal pesannya. Klik tanggal 7 yang dipesan tanggal 10 dihitung di tanggal 7, di Ringkasan, status, daftar pesanan, dan per metode.</li>
       <li>Yang dihitung hanya pesanan yang tanggal kliknya ada di laporan klik yang diimpor, supaya pembilang dan penyebut konversi satu periode. Pesanan lain tidak dihitung, tapi jumlah dan komisinya disebut di Ringkasan.</li>
