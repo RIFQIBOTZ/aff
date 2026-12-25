@@ -78,10 +78,10 @@ function parseCSV(text) {
 
 /* ---------- penyimpanan ---------- */
 let store = null;
-const emptyStore = () => ({ v: 1, tags: [], refs: [], regs: [], clicks: [], orders: {}, alias: {}, log: [] });
+const emptyStore = () => ({ v: 1, tags: [], refs: [], regs: [], clicks: [], orders: {}, alias: {}, log: [], raw: [] });
 function load() {
   if (store) return store;
-  try { const r = JSON.parse(localStorage.getItem(RK)); store = r && r.v === 1 ? r : emptyStore(); if (!store.alias) store.alias = {}; if (!store.log) store.log = []; } catch (e) { store = emptyStore(); }
+  try { const r = JSON.parse(localStorage.getItem(RK)); store = r && r.v === 1 ? r : emptyStore(); if (!store.alias) store.alias = {}; if (!store.log) store.log = []; if (!store.raw) store.raw = []; } catch (e) { store = emptyStore(); }
   return store;
 }
 function persist() { try { localStorage.setItem(RK, JSON.stringify(store)); return true; } catch (e) { return false; } }
@@ -90,6 +90,7 @@ function restoreStore(d) {
   store = d.v === 1 ? d : emptyStore();
   if (!store.alias) store.alias = {};
   if (!store.log) store.log = [];
+  if (!store.raw) store.raw = [];
   return persist();
 }
 const intern = (arr, v) => { let i = arr.indexOf(v); if (i < 0) { i = arr.length; arr.push(v); } return i; };
@@ -175,6 +176,11 @@ function importText(text, name) {
   else if (h.includes('idpemesanan') && h.includes('statuspesanan')) r = ingestOrders(rows, name);
   else return { name, error: 'Format tidak dikenali. Pakai Laporan Klik atau Laporan Komisi dari Shopee Affiliate.' };
   r.name = name;
+  // simpan teks CSV persis apa adanya (bukan hasil olahan), supaya Ekspor JSON bisa menyertakan file aslinya.
+  // nama file sama menimpa entri lama (file itu-itu juga diimpor ulang), bukan menambah duplikat; selain itu tidak dibatasi jumlahnya.
+  const st = load(), i = st.raw.findIndex(x => x.name === name);
+  const entry = { name, text, at: Date.now() };
+  if (i >= 0) st.raw[i] = entry; else st.raw.push(entry);
   return r;
 }
 
@@ -402,7 +408,7 @@ function importCard(st) {
       <summary><span>Data tersimpan</span><b>${st.clicks.length} klik, ${no} pesanan</b>${ic('M6 9l6 6 6-6')}</summary>
       <div class="an-fold-body">
         <p class="dim">Isi data: klik tanggal ${spanTxt(sd.cFrom, sd.cTo) || '-'}; pesanan menurut tanggal klik ${spanTxt(sd.oFrom, sd.oTo) || '-'}.</p>
-        <p class="dim">Ukuran ${kb} KB di penyimpanan app. Ikut di Ekspor JSON (All-in-One); kalau filenya hilang, masih bisa diimpor ulang dari CSV Shopee.</p>
+        <p class="dim">Ukuran ${kb} KB di penyimpanan app, termasuk ${st.raw.length} file CSV asli (persis seperti saat diimpor). Semua ikut di Ekspor JSON (All-in-One); file CSV yang diimpor sebelum fitur ini tidak ikut tersimpan mentah kecuali diimpor ulang.</p>
         <p class="dim">Riwayat impor</p>
         ${log ? `<ul class="an-log">${log}</ul>` : '<p class="dim">Belum ada impor.</p>'}
         ${st.clicks.length || no ? '<button class="an-del" data-an="clear">Hapus data laporan</button>' : ''}
