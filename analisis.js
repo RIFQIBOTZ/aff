@@ -85,6 +85,13 @@ function load() {
   return store;
 }
 function persist() { try { localStorage.setItem(RK, JSON.stringify(store)); return true; } catch (e) { return false; } }
+function restoreStore(d) {
+  if (!d || typeof d !== 'object') return false;
+  store = d.v === 1 ? d : emptyStore();
+  if (!store.alias) store.alias = {};
+  if (!store.log) store.log = [];
+  return persist();
+}
 const intern = (arr, v) => { let i = arr.indexOf(v); if (i < 0) { i = arr.length; arr.push(v); } return i; };
 const tagOf = raw => String(raw || '').trim().toUpperCase().replace(/-+$/, ''); // "GPT----" -> "GPT", "----" -> ""
 
@@ -351,7 +358,7 @@ function insights(R) {
   return out;
 }
 
-window.Analisis = { syncRiwayat, tagKey, suggest, parseCSV, importText, compute, insights, wilson, bounds, _store: () => load(), _reset: () => { store = emptyStore(); } };
+window.Analisis = { syncRiwayat, tagKey, suggest, parseCSV, importText, compute, insights, wilson, bounds, _store: () => load(), _restore: restoreStore, _reset: () => { store = emptyStore(); } };
 
 /* ---------- tampilan ---------- */
 if (typeof document === 'undefined') return;
@@ -395,7 +402,7 @@ function importCard(st) {
       <summary><span>Data tersimpan</span><b>${st.clicks.length} klik, ${no} pesanan</b>${ic('M6 9l6 6 6-6')}</summary>
       <div class="an-fold-body">
         <p class="dim">Isi data: klik tanggal ${spanTxt(sd.cFrom, sd.cTo) || '-'}; pesanan menurut tanggal klik ${spanTxt(sd.oFrom, sd.oTo) || '-'}.</p>
-        <p class="dim">Ukuran ${kb} KB di penyimpanan app. Data ini bisa diimpor ulang dari CSV Shopee, jadi tidak ikut Ekspor JSON.</p>
+        <p class="dim">Ukuran ${kb} KB di penyimpanan app. Ikut di Ekspor JSON (All-in-One); kalau filenya hilang, masih bisa diimpor ulang dari CSV Shopee.</p>
         <p class="dim">Riwayat impor</p>
         ${log ? `<ul class="an-log">${log}</ul>` : '<p class="dim">Belum ada impor.</p>'}
         ${st.clicks.length || no ? '<button class="an-del" data-an="clear">Hapus data laporan</button>' : ''}

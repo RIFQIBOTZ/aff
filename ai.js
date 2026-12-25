@@ -457,6 +457,11 @@ function persistDb() {
   }
   return false;
 }
+function restoreDb(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.chats)) return false;
+  db = { v: 1, active: d.active ?? null, chats: d.chats };
+  return persistDb();
+}
 const cur = () => { const d = loadDb(); return d.chats.find(c => c.id === d.active) || null; };
 const fallbackTitle = q => { const t = String(q).split('\n')[0].trim(); return t.length > 38 ? t.slice(0, 37).trimEnd() + '…' : t || 'Obrolan baru'; };
 function createChat(q) {
@@ -467,7 +472,7 @@ function createChat(q) {
   return ch;
 }
 
-window.AIChat = { ask, runTool, TOOLS, DECLS, systemText, createChat, _cfg: cfg, _saveCfg: saveCfg, _db: loadDb, _persist: persistDb, _cur: cur };
+window.AIChat = { ask, runTool, TOOLS, DECLS, systemText, createChat, _cfg: cfg, _saveCfg: saveCfg, _db: loadDb, _restoreDb: restoreDb, _persist: persistDb, _cur: cur };
 if (typeof document === 'undefined') return;
 
 /* ---------- tampilan ---------- */

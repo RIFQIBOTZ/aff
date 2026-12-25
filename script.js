@@ -308,9 +308,16 @@ function renderRingkasan() {
   box.innerHTML = all + per + `<p class="note">Yang dibandingkan antar metode hanya pesanan per sharelink, karena klik Shopee tidak bisa dipecah per tag. Pesanan tanpa tag dihitung Manual, jadi pesanan dari postingan lama yang tidak tercatat di sini ikut masuk Manual dan bisa membuatnya tampak lebih bagus dari aslinya.</p>`;
 }
 
-/* ---------- ekspor dan impor ---------- */
+/* ---------- ekspor dan impor (all-in-one: sesi + data Shopee + riwayat obrolan AI) ---------- */
 function exportJSON() {
-  const json = JSON.stringify(S, null, 2), fname = `sharelink-tracker-${dayKey(Date.now())}.json`;
+  // API key AI (sharelink-ai-v1) sengaja TIDAK ikut: itu kredensial, bukan data riwayat/Shopee.
+  const payload = {
+    v: 1,
+    app: S,
+    reports: (window.Analisis && Analisis._store) ? Analisis._store() : null,
+    chats: (window.AIChat && AIChat._db) ? AIChat._db() : null
+  };
+  const json = JSON.stringify(payload, null, 2), fname = `sharelink-tracker-${dayKey(Date.now())}.json`;
   if (window.AndroidBridge && AndroidBridge.saveFile) { // di dalam app Android, unduhan blob tidak jalan
     if (!AndroidBridge.saveFile(fname, json)) alert('Gagal menyimpan file ke folder Download.');
     return;
@@ -318,7 +325,7 @@ function exportJSON() {
   const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `sharelink-tracker-${dayKey(Date.now())}.json`;
+  a.download = fname;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -328,9 +335,20 @@ function importJSON(file) {
   r.onload = () => {
     try {
       const d = JSON.parse(r.result);
-      if (!d || !Array.isArray(d.sessions)) throw new Error('format');
-      if (!confirm(`Ganti semua data sekarang dengan isi file ini (${d.sessions.length} sesi)?`)) return;
-      S = normalize(d); save(); renderAll();
+      // Format baru (all-in-one): { v:1, app:{sessions:[...]}, reports:{...}, chats:{...} }.
+      // Format lama (sebelum ada all-in-one): sessions ada langsung di root, tanpa reports/chats.
+      const allIn1 = d && d.app && Array.isArray(d.app.sessions);
+      const legacy = !allIn1 && d && Array.isArray(d.sessions);
+      if (!allIn1 && !legacy) throw new Error('format');
+      const appData = allIn1 ? d.app : d;
+      const parts = [`${appData.sessions.length} sesi`];
+      if (allIn1 && d.reports) parts.push('data Shopee tersimpan');
+      if (allIn1 && d.chats) parts.push('riwayat obrolan AI');
+      if (!confirm(`Ganti semua data sekarang dengan isi file ini (${parts.join(', ')})?`)) return;
+      S = normalize(appData); save();
+      if (allIn1 && d.reports && window.Analisis && Analisis._restore) Analisis._restore(d.reports);
+      if (allIn1 && d.chats && window.AIChat && AIChat._restoreDb) AIChat._restoreDb(d.chats);
+      renderAll();
     } catch (e) { alert('File tidak valid. Pakai file hasil Ekspor JSON dari halaman ini.'); }
   };
   r.readAsText(file);
